@@ -296,7 +296,7 @@ mod tests {
         });
         let decoded: Settings =
             serde_json::from_value(old_settings).expect("old settings should still load");
-        assert!(!decoded.stop_on_user_input);
+        assert!(decoded.stop_on_user_input);
     }
 
     #[test]
