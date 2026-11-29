@@ -501,17 +501,11 @@ impl AppState {
             return Err("This profile version is not supported or contains too many actions.".to_string());
         }
         {
-            let core = self.lock();
-            if core.recording || core.playing {
-                return Err("Stop recording and playback before loading a profile.".to_string());
-            }
-        }
-        self.write_settings(&profile.settings)?;
-        {
             let mut core = self.lock();
             if core.recording || core.playing {
                 return Err("Stop recording and playback before loading a profile.".to_string());
             }
+            self.write_settings(&profile.settings)?;
             core.settings = profile.settings;
             core.document = profile.macro_document;
             core.active_profile = Some(safe_name.clone());
