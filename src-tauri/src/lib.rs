@@ -89,6 +89,26 @@ fn list_macros(state: State<'_, Arc<AppState>>) -> Result<Vec<String>, String> {
     state.list_macros()
 }
 
+#[tauri::command]
+fn save_profile(state: State<'_, Arc<AppState>>, name: String) -> Result<Vec<String>, String> {
+    state.save_profile(&name)
+}
+
+#[tauri::command]
+fn load_profile(state: State<'_, Arc<AppState>>, name: String) -> Result<Snapshot, String> {
+    state.load_profile(&name)
+}
+
+#[tauri::command]
+fn delete_profile(state: State<'_, Arc<AppState>>, name: String) -> Result<Vec<String>, String> {
+    state.delete_profile(&name)
+}
+
+#[tauri::command]
+fn list_profiles(state: State<'_, Arc<AppState>>) -> Result<Vec<String>, String> {
+    state.list_profiles()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -117,7 +137,11 @@ pub fn run() {
             save_macro,
             load_macro,
             delete_macro,
-            list_macros
+            list_macros,
+            save_profile,
+            load_profile,
+            delete_profile,
+            list_profiles
         ])
         .run(tauri::generate_context!())
         .expect("error while running im-afk");
