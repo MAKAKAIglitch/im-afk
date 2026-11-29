@@ -73,9 +73,11 @@ pub struct ActionPreview {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub capture_mouse_moves: bool,
+    pub stop_on_user_input: bool,
     pub speed_percent: u32,
     pub repeat_forever: bool,
     pub repeat_count: u32,
@@ -85,6 +87,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             capture_mouse_moves: true,
+            stop_on_user_input: true,
             speed_percent: 100,
             repeat_forever: true,
             repeat_count: 1,

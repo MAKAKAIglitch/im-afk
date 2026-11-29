@@ -17,12 +17,12 @@ use windows_sys::Win32::{
         Input::KeyboardAndMouse::{
             SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
             KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEINPUT,
-            MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+            MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK,
             MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
             MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
             MOUSEEVENTF_XUP,
         },
-        WindowsAndMessaging::{SetCursorPos, XBUTTON1, XBUTTON2},
+        WindowsAndMessaging::{GetSystemMetrics, XBUTTON1, XBUTTON2, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN},
     },
 };
 
@@ -110,9 +110,7 @@ fn apply_event(event: &InputEvent, held: &mut HeldInputs) {
             send_key(*vk_code, *scan_code, *extended, true);
             held.keys.remove(&(*vk_code, *scan_code, *extended));
         }
-        InputEvent::MouseMove { x, y } => unsafe {
-            let _ = SetCursorPos(*x, *y);
-        },
+        InputEvent::MouseMove { x, y } => send_mouse_move(*x, *y),
         InputEvent::MouseButtonDown { button } => {
             send_mouse_button(button, false);
             held.buttons.insert(button.clone());
@@ -151,6 +149,41 @@ fn send_key(vk_code: u32, scan_code: u32, extended: bool, key_up: bool) {
                 wVk: vk,
                 wScan: scan,
                 dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    unsafe {
+        let _ = SendInput(1, &input, size_of::<INPUT>() as i32);
+    }
+}
+
+fn send_mouse_move(x: i32, y: i32) {
+    let (left, top, width, height) = unsafe {
+        (
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
+            GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
+        )
+    };
+    let to_absolute = |value: i32, origin: i32, extent: i32| -> i32 {
+        if extent <= 1 {
+            0
+        } else {
+            (((value as i64 - origin as i64) * 65_535) / (extent as i64 - 1))
+                .clamp(0, 65_535) as i32
+        }
+    };
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: to_absolute(x, left, width),
+                dy: to_absolute(y, top, height),
+                mouseData: 0,
+                dwFlags: MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
                 time: 0,
                 dwExtraInfo: 0,
             },

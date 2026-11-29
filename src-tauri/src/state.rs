@@ -26,6 +26,7 @@ struct Core {
     last_mouse_move: Option<(Instant, i32, i32)>,
     settings: Settings,
     status_message: String,
+    playback_interrupted_by_user: bool,
 }
 
 pub struct AppState {
@@ -33,6 +34,7 @@ pub struct AppState {
     macro_dir: PathBuf,
     core: Mutex<Core>,
     playback_stop: Arc<AtomicBool>,
+    settings_path: PathBuf,
 }
 
 impl AppState {
@@ -42,6 +44,8 @@ impl AppState {
 
         let last_session = macro_dir.join("last-session.json");
         let document = read_document(&last_session).unwrap_or_default();
+        let settings_path = data_dir.join("settings.json");
+        let settings = read_settings(&settings_path).unwrap_or_default();
 
         Ok(Self {
             app,
@@ -52,10 +56,12 @@ impl AppState {
                 playing: false,
                 recording_started: None,
                 last_mouse_move: None,
-                settings: Settings::default(),
+                settings,
                 status_message: "Press F7 to record · F8 to play · F9 to stop".to_string(),
+                playback_interrupted_by_user: false,
             }),
             playback_stop: Arc::new(AtomicBool::new(false)),
+            settings_path,
         })
     }
 
@@ -203,9 +209,43 @@ impl AppState {
     }
 
     pub fn set_capture_mouse_moves(&self, enabled: bool) -> Snapshot {
-        self.lock().settings.capture_mouse_moves = enabled;
+        let settings = {
+            let mut core = self.lock();
+            core.settings.capture_mouse_moves = enabled;
+            core.settings.clone()
+        };
+        let _ = self.write_settings(&settings);
         self.emit_update();
         self.snapshot()
+    }
+
+    pub fn set_stop_on_user_input(&self, enabled: bool) -> Snapshot {
+        let settings = {
+            let mut core = self.lock();
+            core.settings.stop_on_user_input = enabled;
+            core.settings.clone()
+        };
+        let _ = self.write_settings(&settings);
+        self.emit_update();
+        self.snapshot()
+    }
+
+    /// Called only for physical, non-injected input reported by the Windows hooks.
+    pub fn on_user_input(&self) {
+        let should_stop = {
+            let mut core = self.lock();
+            if core.playing && core.settings.stop_on_user_input {
+                core.playback_interrupted_by_user = true;
+                core.status_message = "Your input was detected. Stopping the macro and returning control…".to_string();
+                true
+            } else {
+                false
+            }
+        };
+        if should_stop {
+            self.playback_stop.store(true, Ordering::SeqCst);
+            self.emit_update();
+        }
     }
 
     pub fn update_playback_settings(
@@ -218,7 +258,9 @@ impl AppState {
         core.settings.repeat_forever = repeat_forever;
         core.settings.repeat_count = repeat_count.clamp(1, 10_000);
         core.settings.speed_percent = speed_percent.clamp(50, 200);
+        let settings = core.settings.clone();
         drop(core);
+        let _ = self.write_settings(&settings);
         self.emit_update();
         self.snapshot()
     }
@@ -245,6 +287,7 @@ impl AppState {
             core.settings.repeat_count = repeat_count.clamp(1, 10_000);
             core.settings.speed_percent = speed_percent.clamp(50, 200);
             core.playing = true;
+            core.playback_interrupted_by_user = false;
             core.status_message = "Playback is running. Press F8 or F9 to stop.".to_string();
 
             (
@@ -314,7 +357,12 @@ impl AppState {
         {
             let mut core = self.lock();
             core.playing = false;
-            core.status_message = "Playback stopped. All held inputs were released.".to_string();
+            core.status_message = if core.playback_interrupted_by_user {
+                core.playback_interrupted_by_user = false;
+                "Playback interrupted by your input. Control returned to you.".to_string()
+            } else {
+                "Playback stopped. All held inputs were released.".to_string()
+            };
         }
         self.emit_update();
     }
@@ -402,6 +450,13 @@ impl AppState {
         Ok(names)
     }
 
+    fn write_settings(&self, settings: &Settings) -> Result<(), String> {
+        let encoded = serde_json::to_vec_pretty(settings)
+            .map_err(|error| format!("Could not encode settings: {error}"))?;
+        fs::write(&self.settings_path, encoded)
+            .map_err(|error| format!("Could not save settings: {error}"))
+    }
+
     fn write_document(&self, name: &str, document: &MacroDocument) -> Result<(), String> {
         let safe_name = safe_macro_name(name)?;
         let path = self.macro_dir.join(format!("{safe_name}.json"));
@@ -409,6 +464,11 @@ impl AppState {
             .map_err(|error| format!("Could not encode macro: {error}"))?;
         fs::write(path, encoded).map_err(|error| format!("Could not save macro: {error}"))
     }
+}
+
+fn read_settings(path: &Path) -> Option<Settings> {
+    let bytes = fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 fn read_document(path: &Path) -> Option<MacroDocument> {

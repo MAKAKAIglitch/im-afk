@@ -55,6 +55,11 @@ fn set_capture_mouse_moves(state: State<'_, Arc<AppState>>, enabled: bool) -> Sn
 }
 
 #[tauri::command(rename_all = "camelCase")]
+fn set_stop_on_user_input(state: State<'_, Arc<AppState>>, enabled: bool) -> Snapshot {
+    state.set_stop_on_user_input(enabled)
+}
+
+#[tauri::command(rename_all = "camelCase")]
 fn update_playback_settings(
     state: State<'_, Arc<AppState>>,
     repeat_forever: bool,
@@ -107,6 +112,7 @@ pub fn run() {
             emergency_stop,
             clear_macro,
             set_capture_mouse_moves,
+            set_stop_on_user_input,
             update_playback_settings,
             save_macro,
             load_macro,

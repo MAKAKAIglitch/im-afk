@@ -134,6 +134,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: usize, lparam: isize)
                     _ => None,
                 };
                 if let Some(event) = event {
+                    state.on_user_input();
                     state.record_action(event);
                 }
             }
@@ -172,6 +173,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) ->
                     _ => None,
                 };
                 if let Some(event) = event {
+                    state.on_user_input();
                     state.record_action(event);
                 }
             }
