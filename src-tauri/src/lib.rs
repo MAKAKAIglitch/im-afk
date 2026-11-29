@@ -60,6 +60,28 @@ fn set_stop_on_user_input(state: State<'_, Arc<AppState>>, enabled: bool) -> Res
     state.set_stop_on_user_input(enabled)
 }
 
+#[tauri::command]
+fn list_open_windows() -> Vec<window::WindowInfo> {
+    window::list_open_windows()
+}
+
+#[tauri::command(rename_all = "camelCase")]
+fn set_window_focus_mode(
+    state: State<'_, Arc<AppState>>,
+    mode: String,
+) -> Result<Snapshot, String> {
+    state.set_window_focus_mode(&mode)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+fn set_target_window(
+    state: State<'_, Arc<AppState>>,
+    executable_path: Option<String>,
+    title: Option<String>,
+) -> Result<Snapshot, String> {
+    state.set_target_window(executable_path.as_deref(), title.as_deref())
+}
+
 #[tauri::command(rename_all = "camelCase")]
 fn update_playback_settings(
     state: State<'_, Arc<AppState>>,
@@ -134,6 +156,9 @@ pub fn run() {
             clear_macro,
             set_capture_mouse_moves,
             set_stop_on_user_input,
+            list_open_windows,
+            set_window_focus_mode,
+            set_target_window,
             update_playback_settings,
             save_macro,
             load_macro,
