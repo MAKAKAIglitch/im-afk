@@ -1,6 +1,7 @@
 use crate::{
     model::{InputEvent, MouseButton, RecordedAction},
     state::AppState,
+    window,
 };
 use std::{
     collections::HashSet,
@@ -26,11 +27,14 @@ use windows_sys::Win32::{
     },
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct PlaybackConfig {
     pub repeat_forever: bool,
     pub repeat_count: u32,
     pub speed_percent: u32,
+    pub window_focus_mode: String,
+    pub target_window_exe_path: Option<String>,
+    pub target_window_title: Option<String>,
 }
 
 #[derive(Default)]
@@ -49,13 +53,18 @@ pub fn run(
     let speed = (config.speed_percent.clamp(50, 200) as f64) / 100.0;
     let mut held = HeldInputs::default();
     let mut completed_loops = 0u32;
+    let mut last_focus_check = Instant::now() - Duration::from_secs(1);
+    let mut focus_error = None;
     let total_duration_us = duration_us.max(actions.last().map(|action| action.at_us).unwrap_or(0));
 
     while !stop.load(Ordering::SeqCst) {
         let started = Instant::now();
 
         for action in &actions {
-            if !wait_until(started, action.at_us, speed, &stop) {
+            if !wait_until(
+                started, action.at_us, speed, &stop, &config,
+                &mut last_focus_check, &mut focus_error,
+            ) {
                 break;
             }
             if stop.load(Ordering::SeqCst) {
@@ -68,7 +77,10 @@ pub fn run(
             break;
         }
 
-        if !wait_until(started, total_duration_us, speed, &stop) {
+        if !wait_until(
+            started, total_duration_us, speed, &stop, &config,
+            &mut last_focus_check, &mut focus_error,
+        ) {
             break;
         }
 
@@ -80,7 +92,7 @@ pub fn run(
     }
 
     release_all(&mut held);
-    state.playback_finished();
+    state.playback_finished(focus_error);
 }
 
 fn wait_until(
@@ -88,16 +100,38 @@ fn wait_until(
     target_us: u64,
     speed: f64,
     stop: &AtomicBool,
+    config: &PlaybackConfig,
+    last_focus_check: &mut Instant,
+    focus_error: &mut Option<String>,
 ) -> bool {
     let target = Duration::from_secs_f64((target_us as f64 / 1_000_000.0) / speed);
-    while started.elapsed() < target {
+    loop {
         if stop.load(Ordering::SeqCst) {
             return false;
         }
+
+        if config.window_focus_mode != "disabled"
+            && last_focus_check.elapsed() >= Duration::from_millis(30)
+        {
+            if let Err(error) = window::enforce_playback_focus(
+                &config.window_focus_mode,
+                config.target_window_exe_path.as_deref(),
+                config.target_window_title.as_deref(),
+            ) {
+                *focus_error = Some(error);
+                stop.store(true, Ordering::SeqCst);
+                return false;
+            }
+            *last_focus_check = Instant::now();
+        }
+
+        if started.elapsed() >= target {
+            return true;
+        }
+
         let remaining = target.saturating_sub(started.elapsed());
-        thread::sleep(remaining.min(Duration::from_millis(2)));
+        thread::sleep(remaining.min(Duration::from_millis(5)));
     }
-    !stop.load(Ordering::SeqCst)
 }
 
 fn apply_event(event: &InputEvent, held: &mut HeldInputs) {
