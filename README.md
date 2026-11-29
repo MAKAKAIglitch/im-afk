@@ -16,7 +16,7 @@ im-afk records real keyboard and mouse actions, preserves the time between them,
 - Preserve event timing and replay at adjustable speed.
 - Repeat once, a chosen number of times, or indefinitely.
 - Global controls: F7 record, F8 playback, F9 emergency stop.
-- Optional automatic stop on physical user keyboard or mouse input, enabled by default; held synthetic inputs are released before control is returned.
+- Optional automatic stop on physical user keyboard or mouse input, enabled by default and configurable in Playback settings; held synthetic inputs are released before control is returned. The setting is saved between launches.
 - Save and load macro files locally as JSON.
 - Keep the interface responsive while the native Rust engine works in the background.
 

@@ -18,8 +18,10 @@ im-afk is a Windows-only desktop application with a local-first architecture.
 4. Stopping a recording persists the last session locally.
 5. F8 replays the macro at the configured speed and repeat count.
 6. F9 stops playback. The playback worker releases every key and mouse button it currently holds.
+7. When `stop_on_user_input` is enabled (default), the first physical keyboard or mouse event sets the playback stop flag. The playback worker exits its short wait loop and releases all held synthetic inputs.
+8. The user-input stop setting is persisted in `settings.json`; disabling it allows playback to continue while the user interacts with the PC.
 
-Injected input is filtered out of the recording hooks to avoid recording the app's own playback. F7/F8/F9 are not included in the macro.
+Injected input is filtered out of the low-level hooks, so the app's own playback does not interrupt itself or enter a recording. F7/F8/F9 are reserved global hotkeys and are not included in the macro.
 
 ## Data
 
