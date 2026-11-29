@@ -262,6 +262,31 @@ mod tests {
     }
 
     #[test]
+    fn window_focus_preferences_round_trip_and_old_settings_get_safe_defaults() {
+        let mut settings = Settings::default();
+        settings.window_focus_mode = "keep".to_string();
+        settings.target_window_exe_path = Some("C:\\Games\\game.exe".to_string());
+        settings.target_window_title = Some("Game".to_string());
+
+        let encoded = serde_json::to_string(&settings).expect("settings should serialize");
+        let decoded: Settings = serde_json::from_str(&encoded).expect("settings should deserialize");
+        assert_eq!(decoded.window_focus_mode, "keep");
+        assert_eq!(decoded.target_window_exe_path.as_deref(), Some("C:\\Games\\game.exe"));
+        assert_eq!(decoded.target_window_title.as_deref(), Some("Game"));
+
+        let old_settings = serde_json::json!({
+            "capture_mouse_moves": true,
+            "stop_on_user_input": true,
+            "speed_percent": 100,
+            "repeat_forever": true,
+            "repeat_count": 1
+        });
+        let old: Settings = serde_json::from_value(old_settings).expect("old profiles remain compatible");
+        assert_eq!(old.window_focus_mode, "disabled");
+        assert!(old.target_window_exe_path.is_none());
+    }
+
+    #[test]
     fn old_settings_files_default_user_interruption_to_enabled() {
         let old_settings = serde_json::json!({
             "capture_mouse_moves": true,
@@ -285,6 +310,9 @@ mod tests {
                 speed_percent: 125,
                 repeat_forever: false,
                 repeat_count: 7,
+                window_focus_mode: "stop".to_string(),
+                target_window_exe_path: Some("C:\\Games\\game.exe".to_string()),
+                target_window_title: Some("Game".to_string()),
             },
             macro_document: MacroDocument {
                 version: 1,
