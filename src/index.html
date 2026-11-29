@@ -153,6 +153,25 @@
           <span class="checkmark"></span>
           <span data-i18n="stopOnInput">Stop playback when I use the keyboard or mouse</span>
         </label>
+        <label class="setting-control">
+          <span data-i18n="targetWindow">Target window</span>
+          <div class="window-picker-row">
+            <select id="targetWindow">
+              <option value="" data-i18n="noTargetWindow">No window selected</option>
+            </select>
+            <button class="button button-secondary window-refresh" id="refreshWindowsButton" type="button" data-i18n="refreshWindows">Refresh</button>
+          </div>
+          <small class="setting-hint" data-i18n="targetWindowHint">Choose the application that should receive macro input.</small>
+        </label>
+        <label class="setting-control">
+          <span data-i18n="windowFocusBehavior">When another window gets focus</span>
+          <select id="windowFocusMode">
+            <option value="disabled" data-i18n="focusDisabled">Do nothing</option>
+            <option value="stop" data-i18n="focusStop">Stop playback</option>
+            <option value="keep" data-i18n="focusKeep">Switch back to target window</option>
+          </select>
+          <small class="setting-hint" data-i18n="focusModeHint">The selected window is saved in profiles.</small>
+        </label>
       </div>
     </section>
 
