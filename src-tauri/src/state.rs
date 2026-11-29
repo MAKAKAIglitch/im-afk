@@ -36,10 +36,9 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(app: AppHandle, data_dir: PathBuf) -> Result<Self, String> {
+    pub fn new(app: AppHandle, data_dir: PathBuf) -> std::io::Result<Self> {
         let macro_dir = data_dir.join("macros");
-        fs::create_dir_all(&macro_dir)
-            .map_err(|error| format!("Cannot create macro directory: {error}"))?;
+        fs::create_dir_all(&macro_dir)?;
 
         let last_session = macro_dir.join("last-session.json");
         let document = read_document(&last_session).unwrap_or_default();
@@ -128,6 +127,7 @@ impl AppState {
         let document = {
             let mut core = self.lock();
             if !core.recording {
+                drop(core);
                 return Ok(self.snapshot());
             }
             core.document.duration_us = core.recording_started

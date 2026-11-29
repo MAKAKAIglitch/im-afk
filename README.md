@@ -1,0 +1,63 @@
+# im-afk
+
+**Keyboard & mouse recorder / macro player for Windows.**  
+Rust-powered input engine with a compact dark interface.
+
+> Status: early development (0.1.0). The first implementation is being assembled; Windows build verification is still required.
+
+## What it is
+
+im-afk records real keyboard and mouse actions, preserves the time between them, and replays the sequence. It is designed for transparent, user-started automation: recording is visible in the app and controlled by global hotkeys.
+
+### Planned v0.1 features
+
+- Record keyboard key-down / key-up events, including held keys and combinations.
+- Record mouse movement, buttons, and vertical / horizontal wheel events.
+- Preserve event timing and replay at adjustable speed.
+- Repeat once, a chosen number of times, or indefinitely.
+- Global controls: F7 record, F8 playback, F9 emergency stop.
+- Save and load macro files locally as JSON.
+- Keep the interface responsive while the native Rust engine works in the background.
+
+## Stack
+
+- Rust for the native engine.
+- Tauri 2 for the desktop shell.
+- Plain HTML, CSS and JavaScript for the interface (no remote frontend dependencies).
+- Windows API through the official windows-sys crate.
+
+## Build on Windows
+
+Prerequisites:
+
+1. Windows 10 or Windows 11.
+2. Rust 1.92 or newer with the MSVC toolchain.
+3. Microsoft C++ Build Tools (MSVC) and the Windows SDK.
+4. WebView2 Runtime.
+
+Run build.bat. The executable is produced at:
+
+    src-tauri\target\release\im-afk.exe
+
+For development, run run.bat.
+
+## Hotkeys
+
+| Key | Action |
+| --- | --- |
+| F7 | Start / stop recording |
+| F8 | Start / stop playback |
+| F9 | Emergency stop and release held inputs |
+
+The hotkeys are global while im-afk is running. If another application has already registered one of them, use the controls in the app and check the status message.
+
+## Data and privacy
+
+- Macro files are stored locally in the application's Windows app-data directory, under macros.
+- No account, telemetry, cloud sync, or network connection is required by the app.
+- A recording can contain any text typed while recording. Stop recording before entering passwords or other sensitive information.
+- Playback sends keyboard and mouse input to the currently focused Windows application.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

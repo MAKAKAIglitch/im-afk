@@ -88,10 +88,7 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir: PathBuf = app.path().app_data_dir()?;
-            let state = Arc::new(
-                AppState::new(app.handle().clone(), data_dir)
-                    .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?,
-            );
+            let state = Arc::new(AppState::new(app.handle().clone(), data_dir)?);
             let _ = state::APP_STATE.set(Arc::clone(&state));
             app.manage(state);
 

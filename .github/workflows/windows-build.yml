@@ -1,0 +1,45 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "build.bat"
+      - "run.bat"
+      - "README.md"
+      - ".github/workflows/windows-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build im-afk (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+
+      - name: Check frontend JavaScript
+        run: node --check src/app.js
+
+      - name: Build release executable
+        run: cargo build --manifest-path src-tauri/Cargo.toml --release
+
+      - name: Upload executable
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: im-afk-windows-x64
+          path: src-tauri/target/release/im-afk.exe
+          if-no-files-found: error
+          retention-days: 14
