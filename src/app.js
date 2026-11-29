@@ -8,8 +8,10 @@ const $ = (id) => document.getElementById(id);
 const translations = {
   en: {
     language: "Language", system: "System", macroEngine: "Macro Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
+    minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", closeWindow: "Close window",
+    waitForInputRelease: "Playback has not finished releasing its held inputs yet. Try closing again.",
     noActions: "No actions yet", recordingTime: "Recording time", currentMacroDuration: "Current macro duration",
-    quickControls: "Quick controls", hotkeysHint: "Global hotkeys work while im-afk is running", idle: "Idle",
+    quickControls: "Quick controls", hotkeysHint: "Global hotkeys work even while im-afk is minimized", idle: "Idle",
     recordToggle: "Start / stop recording", captureHint: "Capture keyboard and mouse actions", record: "Record",
     stopRecording: "Stop recording", playToggle: "Play / stop playback", playHint: "Replay the recorded sequence",
     play: "Play", stopPlayback: "Stop playback", emergencyStop: "Emergency stop",
@@ -61,8 +63,10 @@ const translations = {
   },
   ru: {
     language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
+    minimizeWindow: "Свернуть", maximizeWindow: "Развернуть / восстановить", closeWindow: "Закрыть окно",
+    waitForInputRelease: "Воспроизведение ещё отпускает зажатые клавиши. Попробуй закрыть окно ещё раз.",
     noActions: "Пока нет действий", recordingTime: "Время записи", currentMacroDuration: "Длительность текущего макроса",
-    quickControls: "Быстрое управление", hotkeysHint: "Глобальные клавиши работают, пока запущен im-afk", idle: "Ожидание",
+    quickControls: "Быстрое управление", hotkeysHint: "Глобальные клавиши работают, даже когда im-afk свёрнут", idle: "Ожидание",
     recordToggle: "Начать / остановить запись", captureHint: "Запись действий клавиатуры и мыши", record: "Запись",
     stopRecording: "Остановить запись", playToggle: "Запуск / остановка воспроизведения", playHint: "Повторить записанную последовательность",
     play: "Воспроизвести", stopPlayback: "Остановить воспроизведение", emergencyStop: "Экстренная остановка",
@@ -200,7 +204,8 @@ function translateMessage(message) {
     "Windows blocked the focus switch. Playback was stopped for safety.": "focusBlockedError",
     "That window is no longer available. Refresh the window list.": "windowRefreshError",
     "Stop playback before changing window focus settings.": "stopBeforeFocusChange",
-    "Stop playback before changing the target window.": "stopBeforeTargetChange"
+    "Stop playback before changing the target window.": "stopBeforeTargetChange",
+    "Playback has not finished releasing its held inputs yet. Try closing again.": "waitForInputRelease"
   };
   if (exact[message]) return t(exact[message]);
   const prefixes = [
@@ -477,6 +482,29 @@ async function refreshProfiles() {
     setStatus(String(error));
   }
 }
+
+async function runWindowCommand(command) {
+  if (!invoke) return;
+  try {
+    await invoke(command);
+  } catch (error) {
+    notify(String(error));
+    setStatus(String(error));
+  }
+}
+
+$("windowMinimize").addEventListener("click", () => runWindowCommand("minimize_main_window"));
+$("windowMaximize").addEventListener("click", () => runWindowCommand("toggle_maximize_main_window"));
+$("windowClose").addEventListener("click", () => runWindowCommand("close_main_window"));
+
+$("titlebar").addEventListener("mousedown", (event) => {
+  if (event.button !== 0 || event.target.closest("button, select, input, label, .status-pill")) return;
+  runWindowCommand("start_main_window_dragging");
+});
+$("titlebar").addEventListener("dblclick", (event) => {
+  if (event.target.closest("button, select, input, label, .status-pill")) return;
+  runWindowCommand("toggle_maximize_main_window");
+});
 
 $("recordButton").addEventListener("click", () => runCommand("toggle_recording"));
 $("playButton").addEventListener("click", async () => {
