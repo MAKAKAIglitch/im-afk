@@ -1,0 +1,164 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MouseButton {
+    Left,
+    Right,
+    Middle,
+    X1,
+    X2,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum InputEvent {
+    KeyDown {
+        vk_code: u32,
+        scan_code: u32,
+        extended: bool,
+    },
+    KeyUp {
+        vk_code: u32,
+        scan_code: u32,
+        extended: bool,
+    },
+    MouseMove {
+        x: i32,
+        y: i32,
+    },
+    MouseButtonDown {
+        button: MouseButton,
+    },
+    MouseButtonUp {
+        button: MouseButton,
+    },
+    MouseWheel {
+        delta: i32,
+        horizontal: bool,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedAction {
+    pub at_us: u64,
+    #[serde(flatten)]
+    pub event: InputEvent,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MacroDocument {
+    pub version: u32,
+    pub name: String,
+    pub actions: Vec<RecordedAction>,
+}
+
+impl Default for MacroDocument {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            name: "last-session".to_string(),
+            actions: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ActionPreview {
+    pub time: String,
+    pub label: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Settings {
+    pub capture_mouse_moves: bool,
+    pub speed_percent: u32,
+    pub repeat_forever: bool,
+    pub repeat_count: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            capture_mouse_moves: true,
+            speed_percent: 100,
+            repeat_forever: true,
+            repeat_count: 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Snapshot {
+    pub is_recording: bool,
+    pub is_playing: bool,
+    pub action_count: usize,
+    pub duration_ms: u64,
+    pub recent_actions: Vec<ActionPreview>,
+    pub settings: Settings,
+    pub status_message: String,
+}
+
+pub fn preview_action(action: &RecordedAction) -> ActionPreview {
+    let total_ms = action.at_us / 1_000;
+    let minutes = total_ms / 60_000;
+    let seconds = (total_ms % 60_000) / 1_000;
+    let millis = total_ms % 1_000;
+    let time = format!("{minutes:02}:{seconds:02}.{millis:03}");
+
+    let (label, detail) = match &action.event {
+        InputEvent::KeyDown { vk_code, .. } => (key_name(*vk_code), "Key down".to_string()),
+        InputEvent::KeyUp { vk_code, .. } => (key_name(*vk_code), "Key up".to_string()),
+        InputEvent::MouseMove { x, y } => ("Mouse".to_string(), format!("Move to {x}, {y}")),
+        InputEvent::MouseButtonDown { button } => (button_name(button), "Button down".to_string()),
+        InputEvent::MouseButtonUp { button } => (button_name(button), "Button up".to_string()),
+        InputEvent::MouseWheel { delta, horizontal } => {
+            let axis = if *horizontal { "Horizontal wheel" } else { "Wheel" };
+            (axis.to_string(), format!("{delta:+}"))
+        }
+    };
+
+    ActionPreview { time, label, detail }
+}
+
+fn button_name(button: &MouseButton) -> String {
+    match button {
+        MouseButton::Left => "Mouse Left".to_string(),
+        MouseButton::Right => "Mouse Right".to_string(),
+        MouseButton::Middle => "Mouse Middle".to_string(),
+        MouseButton::X1 => "Mouse X1".to_string(),
+        MouseButton::X2 => "Mouse X2".to_string(),
+    }
+}
+
+fn key_name(vk: u32) -> String {
+    match vk {
+        0x08 => "BACKSPACE".to_string(),
+        0x09 => "TAB".to_string(),
+        0x0D => "ENTER".to_string(),
+        0x10 => "SHIFT".to_string(),
+        0x11 => "CTRL".to_string(),
+        0x12 => "ALT".to_string(),
+        0x13 => "PAUSE".to_string(),
+        0x14 => "CAPS".to_string(),
+        0x1B => "ESC".to_string(),
+        0x20 => "SPACE".to_string(),
+        0x21 => "PAGE UP".to_string(),
+        0x22 => "PAGE DOWN".to_string(),
+        0x23 => "END".to_string(),
+        0x24 => "HOME".to_string(),
+        0x25 => "←".to_string(),
+        0x26 => "↑".to_string(),
+        0x27 => "→".to_string(),
+        0x28 => "↓".to_string(),
+        0x2D => "INSERT".to_string(),
+        0x2E => "DELETE".to_string(),
+        0x5B => "L-WIN".to_string(),
+        0x5C => "R-WIN".to_string(),
+        0x60..=0x69 => format!("NUM {}", vk - 0x60),
+        0x70..=0x87 => format!("F{}", vk - 0x70 + 1),
+        0x30..=0x39 | 0x41..=0x5A => char::from_u32(vk).unwrap_or('?').to_string(),
+        _ => format!("VK {vk:02X}"),
+    }
+}

@@ -1,0 +1,432 @@
+use crate::model::{
+    preview_action, InputEvent, MacroDocument, RecordedAction, Settings, Snapshot,
+};
+use crate::playback::{self, PlaybackConfig};
+use serde::Deserialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+use tauri::{AppHandle, Emitter};
+
+const MAX_ACTIONS: usize = 200_000;
+
+pub static APP_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
+
+struct Core {
+    document: MacroDocument,
+    recording: bool,
+    playing: bool,
+    recording_started: Option<Instant>,
+    last_mouse_move: Option<(Instant, i32, i32)>,
+    settings: Settings,
+    status_message: String,
+}
+
+pub struct AppState {
+    app: AppHandle,
+    macro_dir: PathBuf,
+    core: Mutex<Core>,
+    playback_stop: Arc<AtomicBool>,
+}
+
+impl AppState {
+    pub fn new(app: AppHandle, data_dir: PathBuf) -> Result<Self, String> {
+        let macro_dir = data_dir.join("macros");
+        fs::create_dir_all(&macro_dir)
+            .map_err(|error| format!("Cannot create macro directory: {error}"))?;
+
+        let last_session = macro_dir.join("last-session.json");
+        let document = read_document(&last_session).unwrap_or_default();
+
+        Ok(Self {
+            app,
+            macro_dir,
+            core: Mutex::new(Core {
+                document,
+                recording: false,
+                playing: false,
+                recording_started: None,
+                last_mouse_move: None,
+                settings: Settings::default(),
+                status_message: "Press F7 to record · F8 to play · F9 to stop".to_string(),
+            }),
+            playback_stop: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Core> {
+        self.core.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        let core = self.lock();
+        let duration_ms = if let Some(started) = core.recording_started {
+            started.elapsed().as_millis() as u64
+        } else {
+            core.document.actions.last().map(|action| action.at_us / 1_000).unwrap_or(0)
+        };
+        let recent_actions = core
+            .document
+            .actions
+            .iter()
+            .rev()
+            .take(6)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .map(preview_action)
+            .collect();
+
+        Snapshot {
+            is_recording: core.recording,
+            is_playing: core.playing,
+            action_count: core.document.actions.len(),
+            duration_ms,
+            recent_actions,
+            settings: core.settings.clone(),
+            status_message: core.status_message.clone(),
+        }
+    }
+
+    pub fn emit_update(&self) {
+        let _ = self.app.emit("im-afk://state", self.snapshot());
+    }
+
+    pub fn notify(&self, message: impl Into<String>) {
+        let message = message.into();
+        self.lock().status_message = message.clone();
+        let _ = self.app.emit("im-afk://notice", message);
+        self.emit_update();
+    }
+
+    pub fn set_status(&self, message: impl Into<String>) {
+        self.lock().status_message = message.into();
+        self.emit_update();
+    }
+
+    pub fn start_recording(&self) -> Result<Snapshot, String> {
+        {
+            let mut core = self.lock();
+            if core.playing {
+                return Err("Stop playback before starting a recording.".to_string());
+            }
+            core.document.actions.clear();
+            core.document.name = "last-session".to_string();
+            core.recording = true;
+            core.recording_started = Some(Instant::now());
+            core.last_mouse_move = None;
+            core.status_message = "Recording is active. Press F7 to finish.".to_string();
+        }
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn stop_recording(&self) -> Result<Snapshot, String> {
+        let document = {
+            let mut core = self.lock();
+            if !core.recording {
+                return Ok(self.snapshot());
+            }
+            core.recording = false;
+            core.recording_started = None;
+            core.last_mouse_move = None;
+            core.document.name = "last-session".to_string();
+            core.status_message = "Recording saved locally.".to_string();
+            core.document.clone()
+        };
+
+        self.write_document("last-session", &document)?;
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn toggle_recording(&self) -> Result<Snapshot, String> {
+        if self.lock().recording {
+            self.stop_recording()
+        } else {
+            self.start_recording()
+        }
+    }
+
+    pub fn record_action(&self, event: InputEvent) {
+        let mut persist_after_limit = false;
+        {
+            let mut core = self.lock();
+            if !core.recording {
+                return;
+            }
+
+            let now = Instant::now();
+            if let InputEvent::MouseMove { x, y } = event {
+                if !core.settings.capture_mouse_moves {
+                    return;
+                }
+                if let Some((last_at, last_x, last_y)) = core.last_mouse_move {
+                    if now.duration_since(last_at) < Duration::from_millis(8)
+                        && last_x.abs_diff(x) < 3
+                        && last_y.abs_diff(y) < 3
+                    {
+                        return;
+                    }
+                }
+                core.last_mouse_move = Some((now, x, y));
+                let at_us = core.recording_started.map(|start| start.elapsed().as_micros() as u64).unwrap_or(0);
+                core.document.actions.push(RecordedAction {
+                    at_us,
+                    event: InputEvent::MouseMove { x, y },
+                });
+            } else {
+                if core.document.actions.len() >= MAX_ACTIONS {
+                    core.recording = false;
+                    core.recording_started = None;
+                    core.status_message = "Recording stopped: the 200,000-action safety limit was reached.".to_string();
+                    persist_after_limit = true;
+                } else {
+                    let at_us = core.recording_started.map(|start| start.elapsed().as_micros() as u64).unwrap_or(0);
+                    core.document.actions.push(RecordedAction { at_us, event });
+                }
+            }
+        }
+
+        if persist_after_limit {
+            let _ = self.stop_recording();
+            self.set_status("Recording stopped at the 200,000-action safety limit.");
+        }
+    }
+
+    pub fn set_capture_mouse_moves(&self, enabled: bool) -> Snapshot {
+        self.lock().settings.capture_mouse_moves = enabled;
+        self.emit_update();
+        self.snapshot()
+    }
+
+    pub fn update_playback_settings(
+        &self,
+        repeat_forever: bool,
+        repeat_count: u32,
+        speed_percent: u32,
+    ) -> Snapshot {
+        let mut core = self.lock();
+        core.settings.repeat_forever = repeat_forever;
+        core.settings.repeat_count = repeat_count.clamp(1, 10_000);
+        core.settings.speed_percent = speed_percent.clamp(50, 200);
+        drop(core);
+        self.emit_update();
+        self.snapshot()
+    }
+
+    pub fn start_playback(
+        self: &Arc<Self>,
+        repeat_forever: bool,
+        repeat_count: u32,
+        speed_percent: u32,
+    ) -> Result<Snapshot, String> {
+        let (actions, config) = {
+            let mut core = self.lock();
+            if core.recording {
+                return Err("Stop recording before playback.".to_string());
+            }
+            if core.playing {
+                return Err("Playback is already running.".to_string());
+            }
+            if core.document.actions.is_empty() {
+                return Err("Record or load a macro before playback.".to_string());
+            }
+
+            core.settings.repeat_forever = repeat_forever;
+            core.settings.repeat_count = repeat_count.clamp(1, 10_000);
+            core.settings.speed_percent = speed_percent.clamp(50, 200);
+            core.playing = true;
+            core.status_message = "Playback is running. Press F8 or F9 to stop.".to_string();
+
+            (
+                core.document.actions.clone(),
+                PlaybackConfig {
+                    repeat_forever: core.settings.repeat_forever,
+                    repeat_count: core.settings.repeat_count,
+                    speed_percent: core.settings.speed_percent,
+                },
+            )
+        };
+
+        self.playback_stop.store(false, Ordering::SeqCst);
+        self.emit_update();
+
+        let state = Arc::clone(self);
+        let stop = Arc::clone(&self.playback_stop);
+        if let Err(error) = thread::Builder::new()
+            .name("im-afk-playback".to_string())
+            .spawn(move || playback::run(state, actions, config, stop))
+        {
+            self.lock().playing = false;
+            self.set_status(format!("Could not start playback thread: {error}"));
+            return Err(format!("Could not start playback: {error}"));
+        }
+
+        Ok(self.snapshot())
+    }
+
+    pub fn toggle_playback(self: &Arc<Self>) -> Result<Snapshot, String> {
+        let (playing, settings) = {
+            let core = self.lock();
+            (core.playing, core.settings.clone())
+        };
+        if playing {
+            self.stop_playback();
+            Ok(self.snapshot())
+        } else {
+            self.start_playback(
+                settings.repeat_forever,
+                settings.repeat_count,
+                settings.speed_percent,
+            )
+        }
+    }
+
+    pub fn stop_playback(&self) {
+        if self.lock().playing {
+            self.playback_stop.store(true, Ordering::SeqCst);
+            self.set_status("Stopping playback and releasing held inputs…");
+        }
+    }
+
+    pub fn emergency_stop(&self) -> Result<Snapshot, String> {
+        self.stop_playback();
+        if self.lock().recording {
+            self.stop_recording()?;
+        }
+        self.set_status("Emergency stop requested. Held inputs are being released.");
+        Ok(self.snapshot())
+    }
+
+    pub fn playback_finished(&self) {
+        {
+            let mut core = self.lock();
+            core.playing = false;
+            core.status_message = "Playback stopped. All held inputs were released.".to_string();
+        }
+        self.emit_update();
+    }
+
+    pub fn clear_macro(&self) -> Result<Snapshot, String> {
+        let document = {
+            let mut core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before clearing the macro.".to_string());
+            }
+            core.document.actions.clear();
+            core.document.name = "last-session".to_string();
+            core.status_message = "Current recording cleared.".to_string();
+            core.document.clone()
+        };
+        self.write_document("last-session", &document)?;
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn save_macro(&self, name: &str) -> Result<Vec<String>, String> {
+        let safe_name = safe_macro_name(name)?;
+        let document = {
+            let core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before saving.".to_string());
+            }
+            if core.document.actions.is_empty() {
+                return Err("There are no actions to save.".to_string());
+            }
+            let mut document = core.document.clone();
+            document.name = safe_name.clone();
+            document
+        };
+        self.write_document(&safe_name, &document)?;
+        self.notify(format!("Saved macro: {safe_name}"));
+        self.list_macros()
+    }
+
+    pub fn load_macro(&self, name: &str) -> Result<Snapshot, String> {
+        let safe_name = safe_macro_name(name)?;
+        let path = self.macro_dir.join(format!("{safe_name}.json"));
+        let document = read_document(&path)
+            .ok_or_else(|| format!("Macro not found or invalid: {safe_name}"))?;
+        if document.version != 1 || document.actions.len() > MAX_ACTIONS {
+            return Err("This macro version is not supported or contains too many actions.".to_string());
+        }
+        {
+            let mut core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before loading a macro.".to_string());
+            }
+            core.document = document;
+            core.status_message = format!("Loaded macro: {safe_name}");
+        }
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn delete_macro(&self, name: &str) -> Result<Vec<String>, String> {
+        let safe_name = safe_macro_name(name)?;
+        let path = self.macro_dir.join(format!("{safe_name}.json"));
+        if !path.exists() {
+            return Err("Macro file does not exist.".to_string());
+        }
+        fs::remove_file(path).map_err(|error| format!("Could not delete macro: {error}"))?;
+        self.notify(format!("Deleted macro: {safe_name}"));
+        self.list_macros()
+    }
+
+    pub fn list_macros(&self) -> Result<Vec<String>, String> {
+        let entries = fs::read_dir(&self.macro_dir)
+            .map_err(|error| format!("Could not read macro library: {error}"))?;
+        let mut names = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|value| value.to_str()) == Some("json") {
+                if let Some(stem) = path.file_stem().and_then(|value| value.to_str()) {
+                    names.push(stem.to_string());
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    fn write_document(&self, name: &str, document: &MacroDocument) -> Result<(), String> {
+        let safe_name = safe_macro_name(name)?;
+        let path = self.macro_dir.join(format!("{safe_name}.json"));
+        let encoded = serde_json::to_vec_pretty(document)
+            .map_err(|error| format!("Could not encode macro: {error}"))?;
+        fs::write(path, encoded).map_err(|error| format!("Could not save macro: {error}"))
+    }
+}
+
+fn read_document(path: &Path) -> Option<MacroDocument> {
+    let bytes = fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn safe_macro_name(name: &str) -> Result<String, String> {
+    let safe: String = name
+        .trim()
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric() || *character == '-' || *character == '_')
+        .take(48)
+        .collect();
+    if safe.is_empty() {
+        return Err("Use a macro name containing letters, numbers, - or _.".to_string());
+    }
+    Ok(safe)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PlaybackRequest {
+    pub repeat_forever: bool,
+    pub repeat_count: u32,
+    pub speed_percent: u32,
+}
