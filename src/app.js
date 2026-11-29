@@ -33,7 +33,18 @@ const translations = {
     mouseLeft: "Mouse Left", mouseRight: "Mouse Right", mouseMiddle: "Mouse Middle",
     mouseX1: "Mouse X1", mouseX2: "Mouse X2",
     runtimeMissing: "The Tauri runtime is not available. Run this page through the desktop app.",
-    loadMacro: "Load macro", deleteMacro: "Delete macro", loadProfile: "Load profile", deleteProfile: "Delete profile"
+    loadMacro: "Load macro", deleteMacro: "Delete macro", loadProfile: "Load profile", deleteProfile: "Delete profile",
+    initialHotkeys: "Press F7 to record · F8 to play · F9 to stop",
+    recordingActive: "Recording is active. Press F7 to finish.",
+    recordingSaved: "Recording saved locally.",
+    actionLimit: "Recording stopped: the 200,000-action safety limit was reached.",
+    inputDetected: "Your input was detected. Stopping the macro and returning control…",
+    playbackRunning: "Playback is running. Press F8 or F9 to stop.",
+    stoppingPlayback: "Stopping playback and releasing held inputs…",
+    emergencyRequested: "Emergency stop requested. Held inputs are being released.",
+    recordingCleared: "Current recording cleared.",
+    savedMacro: "Saved macro: {name}", loadedMacro: "Loaded macro: {name}", deletedMacro: "Deleted macro: {name}",
+    moveTo: "Move to {coordinates}"
   },
   ru: {
     language: "Язык", system: "Системный", ready: "Готово", recordedActions: "Записанные действия",
@@ -62,7 +73,18 @@ const translations = {
     mouseLeft: "Левая кнопка мыши", mouseRight: "Правая кнопка мыши", mouseMiddle: "Средняя кнопка мыши",
     mouseX1: "Кнопка мыши X1", mouseX2: "Кнопка мыши X2",
     runtimeMissing: "Среда Tauri недоступна. Запусти страницу через приложение.",
-    loadMacro: "Загрузить макрос", deleteMacro: "Удалить макрос", loadProfile: "Загрузить профиль", deleteProfile: "Удалить профиль"
+    loadMacro: "Загрузить макрос", deleteMacro: "Удалить макрос", loadProfile: "Загрузить профиль", deleteProfile: "Удалить профиль",
+    initialHotkeys: "F7 — запись · F8 — воспроизведение · F9 — стоп",
+    recordingActive: "Идёт запись. Нажми F7, чтобы завершить.",
+    recordingSaved: "Запись сохранена локально.",
+    actionLimit: "Запись остановлена: достигнут лимит в 200 000 действий.",
+    inputDetected: "Обнаружен пользовательский ввод. Макрос остановлен, управление возвращено.",
+    playbackRunning: "Идёт воспроизведение. Нажми F8 или F9 для остановки.",
+    stoppingPlayback: "Останавливаю воспроизведение и отпускаю зажатые клавиши…",
+    emergencyRequested: "Запрошена экстренная остановка. Зажатые клавиши отпускаются.",
+    recordingCleared: "Текущая запись очищена.",
+    savedMacro: "Макрос сохранён: {name}", loadedMacro: "Макрос загружен: {name}", deletedMacro: "Макрос удалён: {name}",
+    moveTo: "Перемещение: {coordinates}"
   }
 };
 
@@ -117,7 +139,7 @@ let toastTimeout = null;
 
 function notify(message) {
   const toast = $("toast");
-  toast.textContent = message;
+  toast.textContent = translateMessage(message);
   toast.classList.add("show");
   window.clearTimeout(toastTimeout);
   toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 2600);
@@ -132,14 +154,34 @@ function formatDuration(ms) {
   return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
 }
 
-function setStatus(message) {
-  const known = {
-    "Ready": t("ready"),
-    "Recording": t("recording"),
-    "Playing": t("playing"),
-    "Idle": t("idle")
+function translateMessage(message) {
+  if (!message) return "";
+  const exact = {
+    "Ready": "ready", "Recording": "recording", "Playing": "playing", "Idle": "idle",
+    "Press F7 to record · F8 to play · F9 to stop": "initialHotkeys",
+    "Recording is active. Press F7 to finish.": "recordingActive",
+    "Recording saved locally.": "recordingSaved",
+    "Recording stopped: the 200,000-action safety limit was reached.": "actionLimit",
+    "Your input was detected. Stopping the macro and returning control…": "inputDetected",
+    "Playback is running. Press F8 or F9 to stop.": "playbackRunning",
+    "Stopping playback and releasing held inputs…": "stoppingPlayback",
+    "Emergency stop requested. Held inputs are being released.": "emergencyRequested",
+    "Current recording cleared.": "recordingCleared"
   };
-  $("statusMessage").textContent = known[message] || message || "";
+  if (exact[message]) return t(exact[message]);
+  const prefixes = [
+    ["Saved profile: ", "savedProfile"], ["Loaded profile: ", "loadedProfile"],
+    ["Deleted profile: ", "deletedProfile"], ["Saved macro: ", "savedMacro"],
+    ["Loaded macro: ", "loadedMacro"], ["Deleted macro: ", "deletedMacro"]
+  ];
+  for (const [prefix, key] of prefixes) {
+    if (message.startsWith(prefix)) return t(key, { name: message.slice(prefix.length) });
+  }
+  return message;
+}
+
+function setStatus(message) {
+  $("statusMessage").textContent = translateMessage(message);
 }
 
 function renderActions(actions) {
@@ -184,7 +226,9 @@ function translateActionDetail(detail) {
     "Mouse Left": "mouseLeft", "Mouse Right": "mouseRight",
     "Mouse Middle": "mouseMiddle", "Mouse X1": "mouseX1", "Mouse X2": "mouseX2"
   })[detail];
-  return key ? t(key) : detail;
+  if (key) return t(key);
+  const movement = /^Move to (.+)$/.exec(detail);
+  return movement ? t("moveTo", { coordinates: movement[1] }) : detail;
 }
 
 function render(snapshot) {
