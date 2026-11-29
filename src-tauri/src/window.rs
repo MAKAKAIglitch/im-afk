@@ -12,6 +12,7 @@ use windows_sys::Win32::{
 
 #[derive(Debug, Clone, Serialize)]
 pub struct WindowInfo {
+    #[serde(skip_serializing)]
     pub window_id: u64,
     pub title: String,
     pub process_name: String,
