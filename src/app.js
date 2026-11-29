@@ -101,6 +101,7 @@ function render(snapshot) {
   $("stopButton").disabled = !snapshot.is_playing && !snapshot.is_recording;
 
   if (snapshot.status_message) setStatus(snapshot.status_message);
+  $("activeProfileLabel").textContent = snapshot.active_profile || "No profile selected";
   renderActions(snapshot.recent_actions || []);
 
   if (snapshot.settings) {
@@ -167,6 +168,38 @@ async function refreshMacros() {
   }
 }
 
+async function refreshProfiles() {
+  if (!invoke) return;
+  try {
+    const names = await invoke("list_profiles");
+    const list = $("profilesList");
+    list.replaceChildren();
+    names.forEach((name) => {
+      const item = document.createElement("span");
+      item.className = "saved-item";
+      const label = document.createElement("span");
+      label.textContent = name;
+      const load = document.createElement("button");
+      load.type = "button";
+      load.textContent = "Load";
+      load.title = "Load profile";
+      load.addEventListener("click", async () => {
+        await runCommand("load_profile", { name });
+        await refreshProfiles();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Delete profile";
+      remove.addEventListener("click", () => runCommand("delete_profile", { name }).then(refreshProfiles));
+      item.append(label, load, remove);
+      list.append(item);
+    });
+  } catch (error) {
+    setStatus(String(error));
+  }
+}
+
 $("recordButton").addEventListener("click", () => runCommand("toggle_recording"));
 $("playButton").addEventListener("click", async () => {
   if (latestSnapshot && latestSnapshot.is_playing) return runCommand("stop_playback");
@@ -181,6 +214,11 @@ $("clearButton").addEventListener("click", () => runCommand("clear_macro").then(
 $("saveButton").addEventListener("click", () => {
   const name = $("macroName").value.trim();
   runCommand("save_macro", { name }).then(refreshMacros);
+});
+$("saveProfileButton").addEventListener("click", async () => {
+  const name = $("profileName").value.trim();
+  await runCommand("save_profile", { name });
+  await refreshProfiles();
 });
 $("speedRange").addEventListener("input", () => {
   $("speedValue").textContent = $("speedRange").value + "%";
@@ -212,4 +250,5 @@ if (window.__TAURI__ && window.__TAURI__.event) {
 
 refresh();
 refreshMacros();
+refreshProfiles();
 window.setInterval(refresh, 350);
