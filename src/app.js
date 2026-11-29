@@ -31,6 +31,8 @@ const translations = {
     targetUnavailableError: "The selected target window is no longer available.",
     focusBlockedError: "Windows blocked the focus switch. Playback was stopped for safety.",
     windowRefreshError: "That window is no longer available. Refresh the window list.",
+    stopBeforeFocusChange: "Stop playback before changing window focus settings.",
+    stopBeforeTargetChange: "Stop playback before changing the target window.",
     macroLibrary: "Macro library", macroHint: "Save recordings locally as JSON files", macroName: "Macro name",
     saveMacro: "Save macro", profiles: "Profiles", profilesHint: "Save playback settings and the current macro together",
     noProfile: "No profile selected", profileName: "Profile name", saveProfile: "Save profile",
@@ -82,6 +84,8 @@ const translations = {
     targetUnavailableError: "Выбранное окно больше недоступно.",
     focusBlockedError: "Windows запретила переключение. Воспроизведение остановлено для безопасности.",
     windowRefreshError: "Окно больше недоступно. Обнови список окон.",
+    stopBeforeFocusChange: "Перед изменением поведения окна останови воспроизведение.",
+    stopBeforeTargetChange: "Перед сменой целевого окна останови воспроизведение.",
     macroLibrary: "Библиотека макросов", macroHint: "Сохраняй записи локально в формате JSON", macroName: "Название макроса",
     saveMacro: "Сохранить макрос", profiles: "Профили", profilesHint: "Сохраняй настройки воспроизведения вместе с текущим макросом",
     noProfile: "Профиль не выбран", profileName: "Название профиля", saveProfile: "Сохранить профиль",
@@ -194,7 +198,9 @@ function translateMessage(message) {
     "Choose a target window before enabling window focus control.": "chooseTargetError",
     "The selected target window is no longer available.": "targetUnavailableError",
     "Windows blocked the focus switch. Playback was stopped for safety.": "focusBlockedError",
-    "That window is no longer available. Refresh the window list.": "windowRefreshError"
+    "That window is no longer available. Refresh the window list.": "windowRefreshError",
+    "Stop playback before changing window focus settings.": "stopBeforeFocusChange",
+    "Stop playback before changing the target window.": "stopBeforeTargetChange"
   };
   if (exact[message]) return t(exact[message]);
   const prefixes = [
@@ -321,6 +327,8 @@ function render(snapshot) {
     const repeat = snapshot.settings.repeat_forever ? "forever" : String(snapshot.settings.repeat_count || 1);
     $("repeatMode").value = repeat;
     $("windowFocusMode").value = snapshot.settings.window_focus_mode || "disabled";
+    $("windowFocusMode").disabled = !!snapshot.is_playing;
+    $("targetWindow").disabled = !!snapshot.is_playing;
     syncTargetWindowSelection(snapshot.settings);
   }
 }
