@@ -170,6 +170,21 @@
       <div class="saved-list" id="savedList"></div>
     </section>
 
+    <section class="panel save-panel profiles-panel">
+      <div class="section-heading">
+        <div>
+          <h2>Profiles</h2>
+          <p>Save playback settings and the current macro together</p>
+        </div>
+        <span class="count-chip" id="activeProfileLabel">No profile selected</span>
+      </div>
+      <div class="save-row">
+        <input id="profileName" type="text" maxlength="48" value="default-profile" aria-label="Profile name">
+        <button class="button button-primary" id="saveProfileButton" type="button">Save profile</button>
+      </div>
+      <div class="saved-list" id="profilesList"></div>
+    </section>
+
     <footer class="footer">
       <span>im-afk</span>
       <span>Windows only <i>·</i> Local-first <i>·</i> Built with Rust</span>
