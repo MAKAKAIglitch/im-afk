@@ -10,6 +10,8 @@ Rust-powered input engine with a compact dark interface.
 - Russian and English interface with automatic system-language detection and a manual override.
 - Target-window selection with optional stop-on-focus-loss or automatic focus restoration during playback.
 - Focus restoration uses the standard Windows foreground API and respects its focus-lock restrictions; playback stops if Windows refuses the switch.
+- Windows Acrylic titlebar with a 75%-transparent dark tint and custom minimize, maximize, drag and safe-close controls.
+- Global F7/F8/F9 hotkeys are registered independently of the app window and keep working while it is minimized (while the process is running).
 
 ## What it is
 
