@@ -230,6 +230,53 @@ impl AppState {
         Ok(self.snapshot())
     }
 
+    pub fn set_window_focus_mode(&self, mode: &str) -> Result<Snapshot, String> {
+        if !matches!(mode, "disabled" | "stop" | "keep") {
+            return Err("Unknown window focus mode.".to_string());
+        }
+        let settings = {
+            let mut core = self.lock();
+            core.settings.window_focus_mode = mode.to_string();
+            core.settings.clone()
+        };
+        self.write_settings(&settings)?;
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn set_target_window(
+        &self,
+        executable_path: Option<&str>,
+        title: Option<&str>,
+    ) -> Result<Snapshot, String> {
+        let settings = {
+            let mut core = self.lock();
+            match executable_path.filter(|path| !path.trim().is_empty()) {
+                Some(path) => {
+                    let title = title.unwrap_or_default();
+                    let exists = crate::window::list_open_windows().iter().any(|window| {
+                        window.executable_path.eq_ignore_ascii_case(path)
+                            && window.title == title
+                    });
+                    if !exists {
+                        return Err("That window is no longer available. Refresh the window list.".to_string());
+                    }
+                    core.settings.target_window_exe_path = Some(path.to_string());
+                    core.settings.target_window_title = Some(title.to_string());
+                }
+                None => {
+                    core.settings.target_window_exe_path = None;
+                    core.settings.target_window_title = None;
+                    core.settings.window_focus_mode = "disabled".to_string();
+                }
+            }
+            core.settings.clone()
+        };
+        self.write_settings(&settings)?;
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
     pub fn set_stop_on_user_input(&self, enabled: bool) -> Result<Snapshot, String> {
         let settings = {
             let mut core = self.lock();
@@ -310,6 +357,9 @@ impl AppState {
                     repeat_forever: core.settings.repeat_forever,
                     repeat_count: core.settings.repeat_count,
                     speed_percent: core.settings.speed_percent,
+                    window_focus_mode: core.settings.window_focus_mode.clone(),
+                    target_window_exe_path: core.settings.target_window_exe_path.clone(),
+                    target_window_title: core.settings.target_window_title.clone(),
                 },
                 core.settings.clone(),
             )
@@ -371,11 +421,13 @@ impl AppState {
         Ok(self.snapshot())
     }
 
-    pub fn playback_finished(&self) {
+    pub fn playback_finished(&self, focus_error: Option<String>) {
         {
             let mut core = self.lock();
             core.playing = false;
-            core.status_message = if core.playback_interrupted_by_user {
+            core.status_message = if let Some(message) = focus_error {
+                message
+            } else if core.playback_interrupted_by_user {
                 core.playback_interrupted_by_user = false;
                 "Playback interrupted by your input. Control returned to you.".to_string()
             } else {
