@@ -65,6 +65,45 @@ fn list_open_windows() -> Vec<window::WindowInfo> {
     window::list_open_windows()
 }
 
+#[tauri::command]
+fn minimize_main_window(window: tauri::Window) -> Result<(), String> {
+    window.minimize().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn toggle_maximize_main_window(window: tauri::Window) -> Result<(), String> {
+    let maximized = window.is_maximized().map_err(|error| error.to_string())?;
+    if maximized {
+        window.unmaximize().map_err(|error| error.to_string())
+    } else {
+        window.maximize().map_err(|error| error.to_string())
+    }
+}
+
+#[tauri::command]
+fn start_main_window_dragging(window: tauri::Window) -> Result<(), String> {
+    window.start_dragging().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn close_main_window(
+    state: State<'_, Arc<AppState>>,
+    window: tauri::Window,
+) -> Result<(), String> {
+    state.emergency_stop()?;
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(900);
+    while state.snapshot().is_playing && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    if state.snapshot().is_playing {
+        return Err("Playback has not finished releasing its held inputs yet. Try closing again.".to_string());
+    }
+
+    window.close().map_err(|error| error.to_string())
+}
+
+
 #[tauri::command(rename_all = "camelCase")]
 fn set_window_focus_mode(
     state: State<'_, Arc<AppState>>,
@@ -157,6 +196,10 @@ pub fn run() {
             set_capture_mouse_moves,
             set_stop_on_user_input,
             list_open_windows,
+            minimize_main_window,
+            toggle_maximize_main_window,
+            start_main_window_dragging,
+            close_main_window,
             set_window_focus_mode,
             set_target_window,
             update_playback_settings,
