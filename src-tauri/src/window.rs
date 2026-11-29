@@ -42,21 +42,9 @@ unsafe extern "system" fn collect_window(hwnd: HWND, parameter: LPARAM) -> i32 {
         return 1;
     }
 
-    let title_length = unsafe { GetWindowTextLengthW(hwnd) };
-    if title_length <= 0 {
+    let Some(title) = read_window_title(hwnd) else {
         return 1;
-    }
-    let mut title_buffer = vec![0u16; (title_length as usize + 1).min(2048)];
-    let copied = unsafe { GetWindowTextW(hwnd, title_buffer.as_mut_ptr(), title_buffer.len() as i32) };
-    if copied <= 0 {
-        return 1;
-    }
-    let title = String::from_utf16_lossy(&title_buffer[..copied as usize])
-        .trim()
-        .to_string();
-    if title.is_empty() {
-        return 1;
-    }
+    };
 
     let mut process_id = 0u32;
     unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
@@ -79,6 +67,20 @@ unsafe extern "system" fn collect_window(hwnd: HWND, parameter: LPARAM) -> i32 {
         executable_path,
     });
     1
+}
+
+fn read_window_title(hwnd: HWND) -> Option<String> {
+    let title_length = unsafe { GetWindowTextLengthW(hwnd) };
+    if title_length <= 0 {
+        return None;
+    }
+    let mut buffer = vec![0u16; (title_length as usize + 1).min(2048)];
+    let copied = unsafe { GetWindowTextW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32) };
+    if copied <= 0 {
+        return None;
+    }
+    let title = String::from_utf16_lossy(&buffer[..copied as usize]).trim().to_string();
+    (!title.is_empty()).then_some(title)
 }
 
 fn process_image_path(process_id: u32) -> Option<String> {
@@ -109,23 +111,32 @@ fn same_process(hwnd: HWND, target_exe_path: &str) -> bool {
 
 fn find_target_window(target_exe_path: &str, target_title: Option<&str>) -> Option<HWND> {
     let windows = list_open_windows();
-    if let Some(title) = target_title {
-        if let Some(window) = windows.iter().find(|window| {
-            window.executable_path.eq_ignore_ascii_case(target_exe_path)
-                && window.title == title
-        }) {
-            return Some(window.window_id as usize as HWND);
-        }
-    }
-    windows
+    let matches = windows
         .iter()
-        .find(|window| window.executable_path.eq_ignore_ascii_case(target_exe_path))
-        .map(|window| window.window_id as usize as HWND)
+        .filter(|window| window.executable_path.eq_ignore_ascii_case(target_exe_path))
+        .collect::<Vec<_>>();
+
+    if let Some(title) = target_title.filter(|title| !title.is_empty()) {
+        return matches
+            .iter()
+            .find(|window| window.title == title)
+            .map(|window| window.window_id as usize as HWND);
+    }
+
+    if matches.len() == 1 {
+        return matches.first().map(|window| window.window_id as usize as HWND);
+    }
+    None
 }
 
-fn foreground_matches(target_exe_path: &str) -> bool {
+fn foreground_matches(target_exe_path: &str, target_title: Option<&str>) -> bool {
     let foreground = unsafe { GetForegroundWindow() };
-    !foreground.is_null() && same_process(foreground, target_exe_path)
+    if foreground.is_null() || !same_process(foreground, target_exe_path) {
+        return false;
+    }
+    target_title
+        .filter(|title| !title.is_empty())
+        .is_none_or(|title| read_window_title(foreground).as_deref() == Some(title))
 }
 
 fn activate_target_window(target_exe_path: &str, target_title: Option<&str>) -> Result<(), String> {
@@ -140,7 +151,7 @@ fn activate_target_window(target_exe_path: &str, target_title: Option<&str>) -> 
     }
     thread::sleep(Duration::from_millis(35));
 
-    if foreground_matches(target_exe_path) {
+    if foreground_matches(target_exe_path, target_title) {
         Ok(())
     } else {
         Err("Windows blocked the focus switch. Playback was stopped for safety.".to_string())
