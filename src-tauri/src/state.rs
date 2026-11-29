@@ -16,8 +16,15 @@ use tauri::{AppHandle, Emitter};
 
 const MAX_ACTIONS: usize = 200_000;
 
-fn should_interrupt_playback(playing: bool, enabled: bool, already_interrupted: bool) -> bool {
-    playing && enabled && !already_interrupted
+const PLAYBACK_INPUT_GRACE_PERIOD: Duration = Duration::from_millis(500);
+
+fn should_interrupt_playback(
+    playing: bool,
+    enabled: bool,
+    already_interrupted: bool,
+    within_startup_grace: bool,
+) -> bool {
+    playing && enabled && !already_interrupted && !within_startup_grace
 }
 
 pub static APP_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
@@ -32,6 +39,7 @@ struct Core {
     settings: Settings,
     status_message: String,
     playback_interrupted_by_user: bool,
+    playback_input_grace_until: Option<Instant>,
 }
 
 pub struct AppState {
@@ -69,6 +77,7 @@ impl AppState {
                 settings,
                 status_message: "Press F7 to record · F8 to play · F9 to stop".to_string(),
                 playback_interrupted_by_user: false,
+                playback_input_grace_until: None,
             }),
             playback_stop: Arc::new(AtomicBool::new(false)),
             settings_path,
@@ -299,7 +308,14 @@ impl AppState {
     pub fn on_user_input(&self) {
         let should_stop = {
             let mut core = self.lock();
-            if should_interrupt_playback(core.playing, core.settings.stop_on_user_input, core.playback_interrupted_by_user) {
+            let within_startup_grace = core.playback_input_grace_until
+                .map_or(false, |deadline| Instant::now() < deadline);
+            if should_interrupt_playback(
+                core.playing,
+                core.settings.stop_on_user_input,
+                core.playback_interrupted_by_user,
+                within_startup_grace,
+            ) {
                 core.playback_interrupted_by_user = true;
                 core.status_message = "Your input was detected. Stopping the macro and returning control…".to_string();
                 true
@@ -353,6 +369,7 @@ impl AppState {
             core.settings.speed_percent = speed_percent.clamp(50, 200);
             core.playing = true;
             core.playback_interrupted_by_user = false;
+            core.playback_input_grace_until = Some(Instant::now() + PLAYBACK_INPUT_GRACE_PERIOD);
             core.status_message = "Playback is running. Press F8 or F9 to stop.".to_string();
 
             (
@@ -444,6 +461,7 @@ impl AppState {
         {
             let mut core = self.lock();
             core.playing = false;
+            core.playback_input_grace_until = None;
             core.status_message = if let Some(message) = focus_error {
                 message
             } else if core.playback_interrupted_by_user {
@@ -716,18 +734,28 @@ mod interruption_tests {
 
     #[test]
     fn physical_input_interrupts_active_playback_when_enabled() {
-        assert!(should_interrupt_playback(true, true, false));
+        assert!(should_interrupt_playback(true, true, false, false));
     }
 
     #[test]
     fn physical_input_does_not_interrupt_when_disabled_or_idle() {
-        assert!(!should_interrupt_playback(true, false, false));
-        assert!(!should_interrupt_playback(false, true, false));
-        assert!(!should_interrupt_playback(false, false, false));
+        assert!(!should_interrupt_playback(true, false, false, false));
+        assert!(!should_interrupt_playback(false, true, false, false));
+        assert!(!should_interrupt_playback(false, false, false, false));
     }
 
     #[test]
     fn repeated_input_does_not_retrigger_an_existing_interruption() {
-        assert!(!should_interrupt_playback(true, true, true));
+        assert!(!should_interrupt_playback(true, true, true, false));
+    }
+ 
+    #[test]
+    fn user_input_during_first_500ms_does_not_interrupt_playback() {
+        assert!(!should_interrupt_playback(true, true, false, true));
+    }
+
+    #[test]
+    fn user_input_after_startup_grace_interrupts_playback() {
+        assert!(should_interrupt_playback(true, true, false, false));
     }
 }
