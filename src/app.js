@@ -209,13 +209,21 @@ function renderActions(actions) {
     time.textContent = item.time;
     const label = document.createElement("span");
     label.className = "activity-key";
-    label.textContent = item.label;
+    label.textContent = translateActionLabel(item.label);
     const detail = document.createElement("span");
     detail.className = "activity-detail";
     detail.textContent = translateActionDetail(item.detail);
     row.append(time, label, detail);
     list.append(row);
   });
+}
+
+function translateActionLabel(label) {
+  const key = ({
+    "Mouse": "mouse", "Mouse Left": "mouseLeft", "Mouse Right": "mouseRight",
+    "Mouse Middle": "mouseMiddle", "Mouse X1": "mouseX1", "Mouse X2": "mouseX2"
+  })[label];
+  return key ? t(key) : label;
 }
 
 function translateActionDetail(detail) {
