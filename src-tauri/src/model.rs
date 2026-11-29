@@ -233,6 +233,32 @@ mod tests {
     }
 
     #[test]
+    fn user_interruption_setting_defaults_to_enabled_and_round_trips() {
+        let defaults = Settings::default();
+        assert!(defaults.stop_on_user_input);
+
+        let mut changed = defaults;
+        changed.stop_on_user_input = false;
+        let encoded = serde_json::to_string(&changed).expect("settings should serialize");
+        let decoded: Settings =
+            serde_json::from_str(&encoded).expect("settings should deserialize");
+        assert!(!decoded.stop_on_user_input);
+    }
+
+    #[test]
+    fn old_settings_files_default_user_interruption_to_enabled() {
+        let old_settings = serde_json::json!({
+            "capture_mouse_moves": true,
+            "speed_percent": 100,
+            "repeat_forever": true,
+            "repeat_count": 1
+        });
+        let decoded: Settings =
+            serde_json::from_value(old_settings).expect("old settings should still load");
+        assert!(decoded.stop_on_user_input);
+    }
+
+    #[test]
     fn action_preview_formats_elapsed_time_and_key_name() {
         let action = RecordedAction {
             at_us: 1_234_567,

@@ -234,7 +234,7 @@ impl AppState {
     pub fn on_user_input(&self) {
         let should_stop = {
             let mut core = self.lock();
-            if core.playing && core.settings.stop_on_user_input {
+            if core.playing && core.settings.stop_on_user_input && !core.playback_interrupted_by_user {
                 core.playback_interrupted_by_user = true;
                 core.status_message = "Your input was detected. Stopping the macro and returning control…".to_string();
                 true
