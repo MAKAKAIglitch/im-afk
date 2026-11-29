@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::{path::Path, thread, time::Duration};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, HWND, LPARAM},
+    Foundation::{CloseHandle, HWND},
     System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
     UI::WindowsAndMessaging::{
         EnumWindows, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowTextW,
@@ -25,7 +25,7 @@ struct WindowCollector {
 pub fn list_open_windows() -> Vec<WindowInfo> {
     let mut collector = WindowCollector { windows: Vec::new() };
     unsafe {
-        EnumWindows(Some(collect_window), &mut collector as *mut _ as LPARAM);
+        EnumWindows(Some(collect_window), &mut collector as *mut _ as isize);
     }
     collector.windows.sort_by(|left, right| {
         left.process_name
@@ -36,7 +36,7 @@ pub fn list_open_windows() -> Vec<WindowInfo> {
     collector.windows
 }
 
-unsafe extern "system" fn collect_window(hwnd: HWND, parameter: LPARAM) -> i32 {
+unsafe extern "system" fn collect_window(hwnd: HWND, parameter: isize) -> i32 {
     let collector = unsafe { &mut *(parameter as *mut WindowCollector) };
     if unsafe { IsWindowVisible(hwnd) } == 0 || !unsafe { GetWindow(hwnd, GW_OWNER) }.is_null() {
         return 1;
