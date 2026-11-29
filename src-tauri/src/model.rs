@@ -269,6 +269,46 @@ mod tests {
     }
 
     #[test]
+    fn profile_document_round_trips_settings_and_macro() {
+        let profile = ProfileDocument {
+            version: 1,
+            name: "minecraft-afk".to_string(),
+            settings: Settings {
+                capture_mouse_moves: false,
+                stop_on_user_input: true,
+                speed_percent: 125,
+                repeat_forever: false,
+                repeat_count: 7,
+            },
+            macro_document: MacroDocument {
+                version: 1,
+                name: "jump-loop".to_string(),
+                duration_us: 900_000,
+                actions: vec![RecordedAction {
+                    at_us: 100_000,
+                    event: InputEvent::KeyDown {
+                        vk_code: 0x20,
+                        scan_code: 0x39,
+                        extended: false,
+                    },
+                }],
+            },
+        };
+
+        let encoded = serde_json::to_string(&profile).expect("profile should serialize");
+        let decoded: ProfileDocument =
+            serde_json::from_str(&encoded).expect("profile should deserialize");
+
+        assert_eq!(decoded.version, 1);
+        assert_eq!(decoded.name, "minecraft-afk");
+        assert!(!decoded.settings.capture_mouse_moves);
+        assert_eq!(decoded.settings.speed_percent, 125);
+        assert_eq!(decoded.settings.repeat_count, 7);
+        assert_eq!(decoded.macro_document.name, "jump-loop");
+        assert_eq!(decoded.macro_document.actions.len(), 1);
+    }
+
+    #[test]
     fn action_preview_formats_elapsed_time_and_key_name() {
         let action = RecordedAction {
             at_us: 1_234_567,
