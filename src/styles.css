@@ -149,3 +149,15 @@ input[type="range"] { width: 100%; accent-color: var(--purple); }
   .app-shell { width: calc(100% - 36px); padding-top: 22px; }
   .settings-grid { grid-template-columns: 1fr 1fr; }
 }
+
+
+/* Local profile library */
+.profiles-panel .count-chip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profiles-panel .saved-list { margin-top: 12px; }
+.profiles-panel .saved-item { min-width: 0; }
+.profiles-panel .saved-item > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.profiles-panel .button-primary { flex: 0 0 auto; }
+@media (max-width: 820px) {
+  .profiles-panel .section-heading { align-items: flex-start; }
+  .profiles-panel .count-chip { max-width: 130px; }
+}
