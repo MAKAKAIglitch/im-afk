@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const translations = {
   en: {
     language: "Language", system: "System", macroEngine: "Macro Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
-    minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", closeWindow: "Close window",
+    windowControls: "Window controls", minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", closeWindow: "Close window",
     waitForInputRelease: "Playback has not finished releasing its held inputs yet. Try closing again.",
     closeWaiting: "Closing is waiting for playback to release held inputs. Try closing again.",
     noActions: "No actions yet", recordingTime: "Recording time", currentMacroDuration: "Current macro duration",
@@ -64,7 +64,7 @@ const translations = {
   },
   ru: {
     language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
-    minimizeWindow: "Свернуть", maximizeWindow: "Развернуть / восстановить", closeWindow: "Закрыть окно",
+    windowControls: "Управление окном", minimizeWindow: "Свернуть", maximizeWindow: "Развернуть / восстановить", closeWindow: "Закрыть окно",
     waitForInputRelease: "Воспроизведение ещё отпускает зажатые клавиши. Попробуй закрыть окно ещё раз.",
     closeWaiting: "Ожидаю освобождения зажатых клавиш. Попробуй закрыть окно ещё раз.",
     noActions: "Пока нет действий", recordingTime: "Время записи", currentMacroDuration: "Длительность текущего макроса",
@@ -151,6 +151,9 @@ function applyTranslations() {
   });
   document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
     element.setAttribute("aria-label", t(element.dataset.i18nAria));
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+    element.title = t(element.dataset.i18nTitle);
   });
   $("languageSelect").value = languageMode;
   if (latestSnapshot) render(latestSnapshot);
