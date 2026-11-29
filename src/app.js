@@ -133,7 +133,13 @@ function formatDuration(ms) {
 }
 
 function setStatus(message) {
-  $("statusMessage").textContent = message || "";
+  const known = {
+    "Ready": t("ready"),
+    "Recording": t("recording"),
+    "Playing": t("playing"),
+    "Idle": t("idle")
+  };
+  $("statusMessage").textContent = known[message] || message || "";
 }
 
 function renderActions(actions) {
@@ -146,9 +152,9 @@ function renderActions(actions) {
     icon.className = "empty-icon";
     icon.textContent = "⌁";
     const title = document.createElement("strong");
-    title.textContent = "Nothing recorded yet";
+    title.textContent = t("nothingRecorded");
     const hint = document.createElement("span");
-    hint.textContent = "Press F7 or click Record to begin";
+    hint.textContent = t("pressF7");
     empty.append(icon, title, hint);
     list.append(empty);
     return;
@@ -164,10 +170,21 @@ function renderActions(actions) {
     label.textContent = item.label;
     const detail = document.createElement("span");
     detail.className = "activity-detail";
-    detail.textContent = item.detail;
+    detail.textContent = translateActionDetail(item.detail);
     row.append(time, label, detail);
     list.append(row);
   });
+}
+
+function translateActionDetail(detail) {
+  const key = ({
+    "Key down": "keyDown", "Key up": "keyUp",
+    "Button down": "buttonDown", "Button up": "buttonUp",
+    "Wheel": "wheel", "Horizontal wheel": "horizontalWheel",
+    "Mouse Left": "mouseLeft", "Mouse Right": "mouseRight",
+    "Mouse Middle": "mouseMiddle", "Mouse X1": "mouseX1", "Mouse X2": "mouseX2"
+  })[detail];
+  return key ? t(key) : detail;
 }
 
 function render(snapshot) {
@@ -175,8 +192,10 @@ function render(snapshot) {
   latestSnapshot = snapshot;
   $("actionCount").textContent = Number(snapshot.action_count || 0).toLocaleString();
   $("recordingTime").textContent = formatDuration(snapshot.duration_ms);
-  $("actionFoot").textContent = snapshot.action_count === 1 ? "1 action captured" : (snapshot.action_count || 0) + " actions captured";
-  $("durationFoot").textContent = snapshot.is_recording ? "Recording in progress" : "Current macro duration";
+  $("actionFoot").textContent = snapshot.action_count === 1
+    ? t("actionCountOne")
+    : t("actionCountMany", { count: Number(snapshot.action_count || 0).toLocaleString() });
+  $("durationFoot").textContent = snapshot.is_recording ? t("recording") : t("currentMacroDuration");
 
   const pill = $("statusPill");
   const mode = $("modeLabel");
@@ -185,22 +204,22 @@ function render(snapshot) {
   if (snapshot.is_recording) {
     pill.classList.add("recording");
     mode.classList.add("recording");
-    $("statusText").textContent = "Recording";
-    mode.textContent = "Recording";
+    $("statusText").textContent = t("recording");
+    mode.textContent = t("recording");
   } else if (snapshot.is_playing) {
     pill.classList.add("playing");
     mode.classList.add("playing");
-    $("statusText").textContent = "Playing";
-    mode.textContent = "Playing";
+    $("statusText").textContent = t("playing");
+    mode.textContent = t("playing");
   } else {
     pill.classList.add("ready");
-    $("statusText").textContent = "Ready";
-    mode.textContent = "Idle";
+    $("statusText").textContent = t("ready");
+    mode.textContent = t("idle");
   }
 
-  $("recordButtonText").textContent = snapshot.is_recording ? "Stop recording" : "Record";
+  $("recordButtonText").textContent = snapshot.is_recording ? t("stopRecording") : t("record");
   $("recordSymbol").textContent = snapshot.is_recording ? "■" : "●";
-  $("playButtonText").textContent = snapshot.is_playing ? "Stop playback" : "Play";
+  $("playButtonText").textContent = snapshot.is_playing ? t("stopPlayback") : t("play");
   $("playButton").disabled = !!snapshot.is_recording || (!snapshot.is_playing && !snapshot.action_count);
   $("clearButton").disabled = !!snapshot.is_recording || !!snapshot.is_playing || !snapshot.action_count;
   $("saveButton").disabled = !!snapshot.is_recording || !!snapshot.is_playing || !snapshot.action_count;
@@ -208,7 +227,10 @@ function render(snapshot) {
   $("stopButton").disabled = !snapshot.is_playing && !snapshot.is_recording;
 
   if (snapshot.status_message) setStatus(snapshot.status_message);
-  $("activeProfileLabel").textContent = snapshot.active_profile || "No profile selected";
+  $("activeProfileLabel").textContent = snapshot.active_profile || t("noProfile");
+  $("recentCount").textContent = snapshot.action_count === 1
+    ? t("eventCountOne")
+    : t("eventCountMany", { count: Number(snapshot.action_count || 0).toLocaleString() });
   renderActions(snapshot.recent_actions || []);
 
   if (snapshot.settings) {
@@ -223,7 +245,7 @@ function render(snapshot) {
 
 async function refresh() {
   if (!invoke) {
-    setStatus("The Tauri runtime is not available. Run this page through the desktop app.");
+    setStatus(t("runtimeMissing"));
     return;
   }
   try {
@@ -259,13 +281,13 @@ async function refreshMacros() {
       label.textContent = name;
       const load = document.createElement("button");
       load.type = "button";
-      load.textContent = "Load";
-      load.title = "Load macro";
+      load.textContent = t("load");
+      load.title = t("loadMacro");
       load.addEventListener("click", () => runCommand("load_macro", { name }));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
-      remove.title = "Delete macro";
+      remove.title = t("deleteMacro");
       remove.addEventListener("click", () => runCommand("delete_macro", { name }).then(refreshMacros));
       item.append(label, load, remove);
       list.append(item);
@@ -288,8 +310,8 @@ async function refreshProfiles() {
       label.textContent = name;
       const load = document.createElement("button");
       load.type = "button";
-      load.textContent = "Load";
-      load.title = "Load profile";
+      load.textContent = t("load");
+      load.title = t("loadProfile");
       load.addEventListener("click", async () => {
         await runCommand("load_profile", { name });
         await refreshProfiles();
@@ -297,7 +319,7 @@ async function refreshProfiles() {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
-      remove.title = "Delete profile";
+      remove.title = t("deleteProfile");
       remove.addEventListener("click", () => runCommand("delete_profile", { name }).then(refreshProfiles));
       item.append(label, load, remove);
       list.append(item);
@@ -355,6 +377,8 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   });
 }
 
+$("languageSelect").addEventListener("change", () => setLanguage($("languageSelect").value));
+applyTranslations();
 refresh();
 refreshMacros();
 refreshProfiles();
