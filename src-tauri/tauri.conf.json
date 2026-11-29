@@ -17,7 +17,16 @@
         "minHeight": 620,
         "resizable": true,
         "center": true,
-        "backgroundColor": "#171923"
+        "backgroundColor": "#00000000",
+        "decorations": false,
+        "transparent": true,
+        "noRedirectionBitmap": true,
+        "shadow": true,
+        "windowEffects": {
+          "effects": [
+            "acrylic"
+          ]
+        }
       }
     ],
     "security": {
