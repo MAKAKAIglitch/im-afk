@@ -25,6 +25,15 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "category": "Utility",
+    "shortDescription": "Keyboard and mouse macro recorder",
+    "longDescription": "Local-first keyboard and mouse macro recorder and player for Windows."
   }
 }

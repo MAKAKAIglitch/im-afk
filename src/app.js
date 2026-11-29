@@ -105,6 +105,7 @@ function render(snapshot) {
 
   if (snapshot.settings) {
     $("captureMouseMoves").checked = !!snapshot.settings.capture_mouse_moves;
+    $("stopOnUserInput").checked = snapshot.settings.stop_on_user_input !== false;
     $("speedRange").value = String(snapshot.settings.speed_percent || 100);
     $("speedValue").textContent = String(snapshot.settings.speed_percent || 100) + "%";
     const repeat = snapshot.settings.repeat_forever ? "forever" : String(snapshot.settings.repeat_count || 1);
@@ -188,6 +189,9 @@ $("speedRange").addEventListener("change", () => updateSettings());
 $("repeatMode").addEventListener("change", () => updateSettings());
 $("captureMouseMoves").addEventListener("change", () => {
   runCommand("set_capture_mouse_moves", { enabled: $("captureMouseMoves").checked });
+});
+$("stopOnUserInput").addEventListener("change", () => {
+  runCommand("set_stop_on_user_input", { enabled: $("stopOnUserInput").checked });
 });
 
 async function updateSettings() {

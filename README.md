@@ -16,6 +16,7 @@ im-afk records real keyboard and mouse actions, preserves the time between them,
 - Preserve event timing and replay at adjustable speed.
 - Repeat once, a chosen number of times, or indefinitely.
 - Global controls: F7 record, F8 playback, F9 emergency stop.
+- Optional automatic stop on physical user keyboard or mouse input, enabled by default; held synthetic inputs are released before control is returned.
 - Save and load macro files locally as JSON.
 - Keep the interface responsive while the native Rust engine works in the background.
 
@@ -35,11 +36,17 @@ Prerequisites:
 3. Microsoft C++ Build Tools (MSVC) and the Windows SDK.
 4. WebView2 Runtime.
 
-Run build.bat. The executable is produced at:
+Run `build.bat`. It installs the pinned Tauri CLI 2.13.0 if needed, builds the release application and creates an NSIS installer at:
+
+    src-tauri\target\release\bundle\nsis\
+
+The standalone executable is produced at:
 
     src-tauri\target\release\im-afk.exe
 
-For development, run run.bat.
+Run `run.bat` to launch the existing release executable. If it has not been built yet, the script starts the Tauri development build.
+
+The installer build requires Microsoft C++ Build Tools (MSVC), the Windows SDK, WebView2 Runtime, and NSIS.
 
 ## Hotkeys
 
