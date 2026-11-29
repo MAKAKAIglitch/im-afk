@@ -428,3 +428,22 @@ fn safe_macro_name(name: &str) -> Result<String, String> {
     }
     Ok(safe)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::safe_macro_name;
+
+    #[test]
+    fn macro_names_are_confined_to_safe_ascii_characters() {
+        assert_eq!(safe_macro_name("  walk-cycle_01  ").unwrap(), "walk-cycle_01");
+        assert_eq!(safe_macro_name("../private/macro.json").unwrap(), "privatemacrojson");
+        assert!(safe_macro_name("...///").is_err());
+    }
+
+    #[test]
+    fn macro_names_are_limited_to_48_characters() {
+        let name = "a".repeat(80);
+        assert_eq!(safe_macro_name(&name).unwrap().len(), 48);
+    }
+}
