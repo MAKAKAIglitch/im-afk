@@ -8,6 +8,7 @@ Rust-powered input engine with a compact dark interface.
 - Local profiles that save playback settings and the current macro together.
 - Load, overwrite, and delete profiles without cloud sync.
 - Russian and English interface with automatic system-language detection and a manual override.
+- Target-window selection with optional stop-on-focus-loss or automatic focus restoration during playback.
 
 ## What it is
 
