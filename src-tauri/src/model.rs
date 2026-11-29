@@ -99,7 +99,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             capture_mouse_moves: true,
-            stop_on_user_input: false,
+            stop_on_user_input: true,
             speed_percent: 100,
             repeat_forever: true,
             repeat_count: 1,
@@ -249,16 +249,16 @@ mod tests {
     }
 
     #[test]
-    fn user_interruption_setting_defaults_to_disabled_and_round_trips() {
+    fn user_interruption_setting_defaults_to_enabled_and_round_trips() {
         let defaults = Settings::default();
-        assert!(!defaults.stop_on_user_input);
+        assert!(defaults.stop_on_user_input);
 
         let mut changed = defaults;
-        changed.stop_on_user_input = false;
+        changed.stop_on_user_input = true;
         let encoded = serde_json::to_string(&changed).expect("settings should serialize");
         let decoded: Settings =
             serde_json::from_str(&encoded).expect("settings should deserialize");
-        assert!(!decoded.stop_on_user_input);
+        assert!(decoded.stop_on_user_input);
     }
 
     #[test]
@@ -287,7 +287,7 @@ mod tests {
     }
 
     #[test]
-    fn old_settings_files_without_interruption_field_default_to_disabled() {
+    fn old_settings_files_without_interruption_field_default_to_enabled() {
         let old_settings = serde_json::json!({
             "capture_mouse_moves": true,
             "speed_percent": 100,
