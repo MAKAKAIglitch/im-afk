@@ -33,6 +33,9 @@ jobs:
       - name: Check frontend JavaScript
         run: node --check src/app.js
 
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build release executable
         run: cargo build --manifest-path src-tauri/Cargo.toml --release --features custom-protocol
 
