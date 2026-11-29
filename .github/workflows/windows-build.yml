@@ -1,16 +1,7 @@
 name: Windows build
 
+# Manual only: ordinary commits do not start GitHub Actions or consume runner minutes.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "src-tauri/**"
-      - "src/**"
-      - "build.bat"
-      - "run.bat"
-      - "README.md"
-      - ".github/workflows/windows-build.yml"
   workflow_dispatch:
 
 permissions:
