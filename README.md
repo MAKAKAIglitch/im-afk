@@ -48,6 +48,8 @@ Run `run.bat` to launch the existing release executable. If it has not been buil
 
 The installer build requires Microsoft C++ Build Tools (MSVC), the Windows SDK, WebView2 Runtime, and NSIS.
 
+The repository's Windows Actions workflow is manual-only (`workflow_dispatch`). Normal commits to `main` do not start cloud builds.
+
 ## Hotkeys
 
 | Key | Action |
