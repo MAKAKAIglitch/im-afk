@@ -11,8 +11,15 @@ mod window;
 
 use model::Snapshot;
 use state::AppState;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    thread,
+    time::{Duration, Instant},
+};
 use tauri::{Manager, State};
+
+static CLOSE_REQUEST_PENDING: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
 fn get_snapshot(state: State<'_, Arc<AppState>>) -> Snapshot {
@@ -100,7 +107,7 @@ fn close_main_window(
         return Err("Playback has not finished releasing its held inputs yet. Try closing again.".to_string());
     }
 
-    window.close().map_err(|error| error.to_string())
+    window.destroy().map_err(|error| error.to_string())
 }
 
 
@@ -185,6 +192,34 @@ pub fn run() {
                 }
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                if CLOSE_REQUEST_PENDING.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+
+                if let Some(state) = state::APP_STATE.get().cloned() {
+                    let closing_window = window.clone();
+                    let _ = state.emergency_stop();
+                    thread::spawn(move || {
+                        let deadline = Instant::now() + Duration::from_millis(900);
+                        while state.snapshot().is_playing && Instant::now() < deadline {
+                            thread::sleep(Duration::from_millis(5));
+                        }
+                        if state.snapshot().is_playing {
+                            state.set_status("Close is waiting for playback to release held inputs. Try closing again.");
+                            CLOSE_REQUEST_PENDING.store(false, Ordering::SeqCst);
+                        } else {
+                            let _ = closing_window.destroy();
+                        }
+                    });
+                } else {
+                    CLOSE_REQUEST_PENDING.store(false, Ordering::SeqCst);
+                    let _ = window.destroy();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
