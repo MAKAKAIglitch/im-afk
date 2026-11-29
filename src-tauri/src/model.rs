@@ -338,6 +338,12 @@ mod tests {
         assert!(!decoded.settings.capture_mouse_moves);
         assert_eq!(decoded.settings.speed_percent, 125);
         assert_eq!(decoded.settings.repeat_count, 7);
+        assert_eq!(decoded.settings.window_focus_mode, "stop");
+        assert_eq!(
+            decoded.settings.target_window_exe_path.as_deref(),
+            Some("C:\\Games\\game.exe")
+        );
+        assert_eq!(decoded.settings.target_window_title.as_deref(), Some("Game"));
         assert_eq!(decoded.macro_document.name, "jump-loop");
         assert_eq!(decoded.macro_document.actions.len(), 1);
     }
