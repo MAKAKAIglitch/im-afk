@@ -128,32 +128,7 @@ fn foreground_matches(target_exe_path: &str) -> bool {
     !foreground.is_null() && same_process(foreground, target_exe_path)
 }
 
-/// Returns an error when the selected target is missing or Windows cannot focus it.
-pub fn enforce_playback_focus(
-    mode: &str,
-    target_exe_path: Option<&str>,
-    target_title: Option<&str>,
-) -> Result<(), String> {
-    if mode == "disabled" {
-        return Ok(());
-    }
-
-    let target_exe_path = target_exe_path
-        .filter(|path| !path.trim().is_empty())
-        .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
-
-    if foreground_matches(target_exe_path) {
-        return Ok(());
-    }
-
-    if mode == "stop" {
-        return Err("Playback stopped because the selected window lost focus.".to_string());
-    }
-
-    if mode != "keep" {
-        return Err("Unknown window focus mode.".to_string());
-    }
-
+fn activate_target_window(target_exe_path: &str, target_title: Option<&str>) -> Result<(), String> {
     let target = find_target_window(target_exe_path, target_title)
         .ok_or_else(|| "The selected target window is no longer available.".to_string())?;
 
@@ -170,4 +145,54 @@ pub fn enforce_playback_focus(
     } else {
         Err("Windows blocked the focus switch. Playback was stopped for safety.".to_string())
     }
+}
+
+/// Focus the selected app once before playback starts. This also lets the Play button
+/// activate the target even though clicking it first foregrounds the im-afk window.
+pub fn prepare_playback_target(
+    mode: &str,
+    target_exe_path: Option<&str>,
+    target_title: Option<&str>,
+) -> Result<(), String> {
+    if mode == "disabled" {
+        return Ok(());
+    }
+    if !matches!(mode, "stop" | "keep") {
+        return Err("Unknown window focus mode.".to_string());
+    }
+    let target_exe_path = target_exe_path
+        .filter(|path| !path.trim().is_empty())
+        .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
+    if foreground_matches(target_exe_path) {
+        return Ok(());
+    }
+    activate_target_window(target_exe_path, target_title)
+}
+
+/// Enforce the selected focus policy while playback is running.
+pub fn enforce_playback_focus(
+    mode: &str,
+    target_exe_path: Option<&str>,
+    target_title: Option<&str>,
+) -> Result<(), String> {
+    if mode == "disabled" {
+        return Ok(());
+    }
+    if !matches!(mode, "stop" | "keep") {
+        return Err("Unknown window focus mode.".to_string());
+    }
+
+    let target_exe_path = target_exe_path
+        .filter(|path| !path.trim().is_empty())
+        .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
+
+    if foreground_matches(target_exe_path) {
+        return Ok(());
+    }
+
+    if mode == "stop" {
+        return Err("Playback stopped because the selected window lost focus.".to_string());
+    }
+
+    activate_target_window(target_exe_path, target_title)
 }
