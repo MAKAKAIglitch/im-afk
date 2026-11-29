@@ -10,7 +10,7 @@
 </head>
 <body>
   <main class="app-shell">
-    <header class="topbar">
+    <header class="topbar" id="titlebar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none">
@@ -26,7 +26,13 @@
       <div class="topbar-actions"><label class="language-control"><span data-i18n="language">Language</span><select id="languageSelect" aria-label="Language"><option value="auto" data-i18n="system">System</option><option value="ru">Русский</option><option value="en">English</option></select></label><div class="status-pill" id="statusPill">
         <span class="status-dot"></span>
         <span id="statusText" data-i18n="ready">Ready</span>
-      </div></div>
+      </div>
+      <div class="window-controls" aria-label="Window controls">
+        <button class="window-control" id="windowMinimize" type="button" data-i18n-aria="minimizeWindow" aria-label="Minimize" title="Minimize">−</button>
+        <button class="window-control" id="windowMaximize" type="button" data-i18n-aria="maximizeWindow" aria-label="Maximize" title="Maximize">□</button>
+        <button class="window-control window-control-close" id="windowClose" type="button" data-i18n-aria="closeWindow" aria-label="Close" title="Close">×</button>
+      </div>
+    </div>
     </header>
 
     <section class="stats-grid" aria-label="Recording statistics">
