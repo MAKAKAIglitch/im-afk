@@ -189,7 +189,12 @@ function translateMessage(message) {
     "Playback is running. Press F8 or F9 to stop.": "playbackRunning",
     "Stopping playback and releasing held inputs…": "stoppingPlayback",
     "Emergency stop requested. Held inputs are being released.": "emergencyRequested",
-    "Current recording cleared.": "recordingCleared"
+    "Current recording cleared.": "recordingCleared",
+    "Playback stopped because the selected window lost focus.": "focusLostError",
+    "Choose a target window before enabling window focus control.": "chooseTargetError",
+    "The selected target window is no longer available.": "targetUnavailableError",
+    "Windows blocked the focus switch. Playback was stopped for safety.": "focusBlockedError",
+    "That window is no longer available. Refresh the window list.": "windowRefreshError"
   };
   if (exact[message]) return t(exact[message]);
   const prefixes = [
@@ -315,6 +320,67 @@ function render(snapshot) {
     $("speedValue").textContent = String(snapshot.settings.speed_percent || 100) + "%";
     const repeat = snapshot.settings.repeat_forever ? "forever" : String(snapshot.settings.repeat_count || 1);
     $("repeatMode").value = repeat;
+    $("windowFocusMode").value = snapshot.settings.window_focus_mode || "disabled";
+    syncTargetWindowSelection(snapshot.settings);
+  }
+}
+
+function syncTargetWindowSelection(settings) {
+  const select = $("targetWindow");
+  const executablePath = settings.target_window_exe_path || "";
+  const title = settings.target_window_title || "";
+  if (!executablePath) {
+    select.value = "";
+    return;
+  }
+
+  let index = availableWindows.findIndex((window) =>
+    window.executable_path.toLowerCase() === executablePath.toLowerCase()
+    && window.title === title
+  );
+  if (index < 0) {
+    index = availableWindows.findIndex((window) =>
+      window.executable_path.toLowerCase() === executablePath.toLowerCase()
+    );
+  }
+  if (index >= 0) {
+    select.value = String(index);
+    return;
+  }
+
+  let missing = select.querySelector('option[value="saved-missing"]');
+  if (!missing) {
+    missing = document.createElement("option");
+    missing.value = "saved-missing";
+    select.append(missing);
+  }
+  missing.textContent = t("targetNotOpen", { title: title || executablePath.split(/[\\/]/).pop() });
+  select.value = "saved-missing";
+}
+
+async function refreshWindows() {
+  if (!invoke) return;
+  const select = $("targetWindow");
+  try {
+    const windows = await invoke("list_open_windows");
+    availableWindows = Array.isArray(windows) ? windows : [];
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = t("noTargetWindow");
+    select.append(placeholder);
+
+    availableWindows.forEach((window, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = window.title + " — " + window.process_name;
+      select.append(option);
+    });
+    if (latestSnapshot && latestSnapshot.settings) {
+      syncTargetWindowSelection(latestSnapshot.settings);
+    }
+  } catch (error) {
+    setStatus(String(error));
   }
 }
 
