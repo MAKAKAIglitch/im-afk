@@ -9,6 +9,7 @@ Rust-powered input engine with a compact dark interface.
 - Load, overwrite, and delete profiles without cloud sync.
 - Russian and English interface with automatic system-language detection and a manual override.
 - Target-window selection with optional stop-on-focus-loss or automatic focus restoration during playback.
+- Focus restoration uses the standard Windows foreground API and respects its focus-lock restrictions; playback stops if Windows refuses the switch.
 
 ## What it is
 
