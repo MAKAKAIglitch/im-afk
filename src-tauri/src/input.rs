@@ -144,7 +144,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: usize, lparam: isize)
 }
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-    if code == HC_ACTION {
+    if code == HC_ACTION as i32 {
         if let Some(state) = APP_STATE.get() {
             let data = unsafe { &*(lparam as *const MSLLHOOKSTRUCT) };
             if data.flags & LLMHF_INJECTED == 0 {
