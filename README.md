@@ -5,6 +5,9 @@ Rust-powered input engine with a compact dark interface.
 
 > Status: early development (0.1.0). The first implementation is being assembled; Windows build verification is still required.
 
+- Local profiles that save playback settings and the current macro together.
+- Load, overwrite, and delete profiles without cloud sync.
+
 ## What it is
 
 im-afk records real keyboard and mouse actions, preserves the time between them, and replays the sequence. It is designed for transparent, user-started automation: recording is visible in the app and controlled by global hotkeys.
