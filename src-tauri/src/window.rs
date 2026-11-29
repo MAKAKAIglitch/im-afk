@@ -174,7 +174,7 @@ pub fn prepare_playback_target(
     let target_exe_path = target_exe_path
         .filter(|path| !path.trim().is_empty())
         .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
-    if foreground_matches(target_exe_path) {
+    if foreground_matches(target_exe_path, target_title) {
         return Ok(());
     }
     activate_target_window(target_exe_path, target_title)
@@ -197,7 +197,7 @@ pub fn enforce_playback_focus(
         .filter(|path| !path.trim().is_empty())
         .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
 
-    if foreground_matches(target_exe_path) {
+    if foreground_matches(target_exe_path, target_title) {
         return Ok(());
     }
 
