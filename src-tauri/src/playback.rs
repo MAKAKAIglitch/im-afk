@@ -42,26 +42,22 @@ struct HeldInputs {
 pub fn run(
     state: Arc<AppState>,
     actions: Vec<RecordedAction>,
+    duration_us: u64,
     config: PlaybackConfig,
     stop: Arc<AtomicBool>,
 ) {
     let speed = (config.speed_percent.clamp(50, 200) as f64) / 100.0;
     let mut held = HeldInputs::default();
     let mut completed_loops = 0u32;
+    let total_duration_us = duration_us.max(actions.last().map(|action| action.at_us).unwrap_or(0));
 
     while !stop.load(Ordering::SeqCst) {
         let started = Instant::now();
 
         for action in &actions {
-            let target = Duration::from_secs_f64((action.at_us as f64 / 1_000_000.0) / speed);
-            while started.elapsed() < target {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                let remaining = target.saturating_sub(started.elapsed());
-                thread::sleep(remaining.min(Duration::from_millis(2)));
+            if !wait_until(started, action.at_us, speed, &stop) {
+                break;
             }
-
             if stop.load(Ordering::SeqCst) {
                 break;
             }
@@ -72,6 +68,11 @@ pub fn run(
             break;
         }
 
+        if !wait_until(started, total_duration_us, speed, &stop) {
+            break;
+        }
+
+        release_all(&mut held);
         completed_loops = completed_loops.saturating_add(1);
         if !config.repeat_forever && completed_loops >= config.repeat_count.max(1) {
             break;
@@ -80,6 +81,23 @@ pub fn run(
 
     release_all(&mut held);
     state.playback_finished();
+}
+
+fn wait_until(
+    started: Instant,
+    target_us: u64,
+    speed: f64,
+    stop: &AtomicBool,
+) -> bool {
+    let target = Duration::from_secs_f64((target_us as f64 / 1_000_000.0) / speed);
+    while started.elapsed() < target {
+        if stop.load(Ordering::SeqCst) {
+            return false;
+        }
+        let remaining = target.saturating_sub(started.elapsed());
+        thread::sleep(remaining.min(Duration::from_millis(2)));
+    }
+    !stop.load(Ordering::SeqCst)
 }
 
 fn apply_event(event: &InputEvent, held: &mut HeldInputs) {
@@ -105,7 +123,8 @@ fn apply_event(event: &InputEvent, held: &mut HeldInputs) {
         }
         InputEvent::MouseWheel { delta, horizontal } => {
             let flags = if *horizontal { MOUSEEVENTF_HWHEEL } else { MOUSEEVENTF_WHEEL };
-            send_mouse(flags, *delta as u32);
+            let data = ((*delta as i16 as u16 as u32) << 16);
+            send_mouse(flags, data);
         }
     }
 }

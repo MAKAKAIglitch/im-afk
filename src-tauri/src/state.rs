@@ -2,7 +2,6 @@ use crate::model::{
     preview_action, InputEvent, MacroDocument, RecordedAction, Settings, Snapshot,
 };
 use crate::playback::{self, PlaybackConfig};
-use serde::Deserialize;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -67,11 +66,9 @@ impl AppState {
 
     pub fn snapshot(&self) -> Snapshot {
         let core = self.lock();
-        let duration_ms = if let Some(started) = core.recording_started {
-            started.elapsed().as_millis() as u64
-        } else {
-            core.document.actions.last().map(|action| action.at_us / 1_000).unwrap_or(0)
-        };
+        let duration_us = core.recording_started
+            .map(|started| started.elapsed().as_micros() as u64)
+            .unwrap_or(core.document.duration_us);
         let recent_actions = core
             .document
             .actions
@@ -88,7 +85,7 @@ impl AppState {
             is_recording: core.recording,
             is_playing: core.playing,
             action_count: core.document.actions.len(),
-            duration_ms,
+            duration_ms: duration_us / 1_000,
             recent_actions,
             settings: core.settings.clone(),
             status_message: core.status_message.clone(),
@@ -117,8 +114,7 @@ impl AppState {
             if core.playing {
                 return Err("Stop playback before starting a recording.".to_string());
             }
-            core.document.actions.clear();
-            core.document.name = "last-session".to_string();
+            core.document = MacroDocument::default();
             core.recording = true;
             core.recording_started = Some(Instant::now());
             core.last_mouse_move = None;
@@ -134,6 +130,9 @@ impl AppState {
             if !core.recording {
                 return Ok(self.snapshot());
             }
+            core.document.duration_us = core.recording_started
+                .map(|started| started.elapsed().as_micros() as u64)
+                .unwrap_or(core.document.duration_us);
             core.recording = false;
             core.recording_started = None;
             core.last_mouse_move = None;
@@ -156,48 +155,50 @@ impl AppState {
     }
 
     pub fn record_action(&self, event: InputEvent) {
-        let mut persist_after_limit = false;
+        let mut save_limited_session = None;
         {
             let mut core = self.lock();
             if !core.recording {
                 return;
             }
 
-            let now = Instant::now();
-            if let InputEvent::MouseMove { x, y } = event {
-                if !core.settings.capture_mouse_moves {
-                    return;
-                }
-                if let Some((last_at, last_x, last_y)) = core.last_mouse_move {
-                    if now.duration_since(last_at) < Duration::from_millis(8)
-                        && last_x.abs_diff(x) < 3
-                        && last_y.abs_diff(y) < 3
-                    {
+            if core.document.actions.len() >= MAX_ACTIONS {
+                core.document.duration_us = core.recording_started
+                    .map(|started| started.elapsed().as_micros() as u64)
+                    .unwrap_or(core.document.duration_us);
+                core.recording = false;
+                core.recording_started = None;
+                core.last_mouse_move = None;
+                core.status_message = "Recording stopped: the 200,000-action safety limit was reached.".to_string();
+                core.document.name = "last-session".to_string();
+                save_limited_session = Some(core.document.clone());
+            } else {
+                let now = Instant::now();
+                if let InputEvent::MouseMove { x, y } = &event {
+                    if !core.settings.capture_mouse_moves {
                         return;
                     }
+                    if let Some((last_at, last_x, last_y)) = core.last_mouse_move {
+                        if now.duration_since(last_at) < Duration::from_millis(8)
+                            && last_x.abs_diff(*x) < 3
+                            && last_y.abs_diff(*y) < 3
+                        {
+                            return;
+                        }
+                    }
+                    core.last_mouse_move = Some((now, *x, *y));
                 }
-                core.last_mouse_move = Some((now, x, y));
-                let at_us = core.recording_started.map(|start| start.elapsed().as_micros() as u64).unwrap_or(0);
-                core.document.actions.push(RecordedAction {
-                    at_us,
-                    event: InputEvent::MouseMove { x, y },
-                });
-            } else {
-                if core.document.actions.len() >= MAX_ACTIONS {
-                    core.recording = false;
-                    core.recording_started = None;
-                    core.status_message = "Recording stopped: the 200,000-action safety limit was reached.".to_string();
-                    persist_after_limit = true;
-                } else {
-                    let at_us = core.recording_started.map(|start| start.elapsed().as_micros() as u64).unwrap_or(0);
-                    core.document.actions.push(RecordedAction { at_us, event });
-                }
+
+                let at_us = core.recording_started
+                    .map(|started| started.elapsed().as_micros() as u64)
+                    .unwrap_or(0);
+                core.document.actions.push(RecordedAction { at_us, event });
             }
         }
 
-        if persist_after_limit {
-            let _ = self.stop_recording();
-            self.set_status("Recording stopped at the 200,000-action safety limit.");
+        if let Some(document) = save_limited_session {
+            let _ = self.write_document("last-session", &document);
+            self.emit_update();
         }
     }
 
@@ -228,7 +229,7 @@ impl AppState {
         repeat_count: u32,
         speed_percent: u32,
     ) -> Result<Snapshot, String> {
-        let (actions, config) = {
+        let (actions, duration_us, config) = {
             let mut core = self.lock();
             if core.recording {
                 return Err("Stop recording before playback.".to_string());
@@ -248,6 +249,9 @@ impl AppState {
 
             (
                 core.document.actions.clone(),
+                core.document.duration_us.max(
+                    core.document.actions.last().map(|action| action.at_us).unwrap_or(0)
+                ),
                 PlaybackConfig {
                     repeat_forever: core.settings.repeat_forever,
                     repeat_count: core.settings.repeat_count,
@@ -263,7 +267,7 @@ impl AppState {
         let stop = Arc::clone(&self.playback_stop);
         if let Err(error) = thread::Builder::new()
             .name("im-afk-playback".to_string())
-            .spawn(move || playback::run(state, actions, config, stop))
+            .spawn(move || playback::run(state, actions, duration_us, config, stop))
         {
             self.lock().playing = false;
             self.set_status(format!("Could not start playback thread: {error}"));
@@ -321,8 +325,7 @@ impl AppState {
             if core.recording || core.playing {
                 return Err("Stop recording and playback before clearing the macro.".to_string());
             }
-            core.document.actions.clear();
-            core.document.name = "last-session".to_string();
+            core.document = MacroDocument::default();
             core.status_message = "Current recording cleared.".to_string();
             core.document.clone()
         };
@@ -389,7 +392,9 @@ impl AppState {
             let path = entry.path();
             if path.extension().and_then(|value| value.to_str()) == Some("json") {
                 if let Some(stem) = path.file_stem().and_then(|value| value.to_str()) {
-                    names.push(stem.to_string());
+                    if stem != "last-session" {
+                        names.push(stem.to_string());
+                    }
                 }
             }
         }
@@ -422,11 +427,4 @@ fn safe_macro_name(name: &str) -> Result<String, String> {
         return Err("Use a macro name containing letters, numbers, - or _.".to_string());
     }
     Ok(safe)
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PlaybackRequest {
-    pub repeat_forever: bool,
-    pub repeat_count: u32,
-    pub speed_percent: u32,
 }

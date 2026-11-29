@@ -1,26 +1,20 @@
 use crate::{
     model::{InputEvent, MouseButton},
-    state::{AppState, APP_STATE},
+    state::APP_STATE,
 };
-use std::{
-    ptr,
-    sync::Arc,
-    thread,
-};
+use std::{ptr, thread};
 use windows_sys::Win32::{
     Foundation::GetLastError,
     System::LibraryLoader::GetModuleHandleW,
-    UI::{
-        WindowsAndMessaging::{
-            CallNextHookEx, GetMessageW, RegisterHotKey, SetWindowsHookExW,
-            UnhookWindowsHookEx, UnregisterHotKey, HC_ACTION, HHOOK, KBDLLHOOKSTRUCT,
-            LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSLLHOOKSTRUCT, MSG,
-            WH_KEYBOARD_LL, WH_MOUSE_LL, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP,
-            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-            WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
-            WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN,
-            WM_XBUTTONUP,
-        },
+    UI::WindowsAndMessaging::{
+        CallNextHookEx, GetMessageW, RegisterHotKey, SetWindowsHookExW,
+        UnhookWindowsHookEx, UnregisterHotKey, HC_ACTION, KBDLLHOOKSTRUCT,
+        LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSLLHOOKSTRUCT, MSG,
+        WH_KEYBOARD_LL, WH_MOUSE_LL, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP,
+        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+        WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+        WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN,
+        WM_XBUTTONUP,
     },
 };
 
@@ -145,7 +139,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: usize, lparam: isize)
         }
     }
 
-    unsafe { CallNextHookEx(ptr::null_mut::<HHOOK>() as HHOOK, code, wparam, lparam) }
+    unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) }
 }
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
@@ -183,7 +177,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) ->
         }
     }
 
-    unsafe { CallNextHookEx(ptr::null_mut::<HHOOK>() as HHOOK, code, wparam, lparam) }
+    unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) }
 }
 
 fn x_button(mouse_data: u32) -> MouseButton {

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MouseButton {
     Left,
@@ -50,6 +50,8 @@ pub struct RecordedAction {
 pub struct MacroDocument {
     pub version: u32,
     pub name: String,
+    #[serde(default)]
+    pub duration_us: u64,
     pub actions: Vec<RecordedAction>,
 }
 
@@ -58,6 +60,7 @@ impl Default for MacroDocument {
         Self {
             version: 1,
             name: "last-session".to_string(),
+            duration_us: 0,
             actions: Vec::new(),
         }
     }

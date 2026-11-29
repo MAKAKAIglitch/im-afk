@@ -8,10 +8,10 @@ mod model;
 mod playback;
 mod state;
 
-use std::{path::PathBuf, sync::Arc};
-use tauri::{Manager, State};
 use model::Snapshot;
 use state::AppState;
+use std::{path::PathBuf, sync::Arc};
+use tauri::{Manager, State};
 
 #[tauri::command]
 fn get_snapshot(state: State<'_, Arc<AppState>>) -> Snapshot {
@@ -88,7 +88,10 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir: PathBuf = app.path().app_data_dir()?;
-            let state = Arc::new(AppState::new(app.handle().clone(), data_dir)?);
+            let state = Arc::new(
+                AppState::new(app.handle().clone(), data_dir)
+                    .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?,
+            );
             let _ = state::APP_STATE.set(Arc::clone(&state));
             app.manage(state);
 
