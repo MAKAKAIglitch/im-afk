@@ -20,6 +20,17 @@ const translations = {
     settingsHint: "Adjust how the current macro is replayed", repeat: "Repeat", infinite: "Infinite",
     once: "Once", fiveTimes: "5 times", tenTimes: "10 times", playbackSpeed: "Playback speed",
     recordMouseMovement: "Record mouse movement", stopOnInput: "Stop playback when I use the keyboard or mouse",
+    targetWindow: "Target window", noTargetWindow: "No window selected", refreshWindows: "Refresh",
+    targetWindowHint: "Choose the application that should receive macro input.",
+    windowFocusBehavior: "When another window gets focus", focusDisabled: "Do nothing",
+    focusStop: "Stop playback", focusKeep: "Switch back to target window",
+    focusModeHint: "The selected window is saved in profiles.",
+    targetNotOpen: "Not currently open: {title}",
+    focusLostError: "Playback stopped because the selected window lost focus.",
+    chooseTargetError: "Choose a target window before enabling window focus control.",
+    targetUnavailableError: "The selected target window is no longer available.",
+    focusBlockedError: "Windows blocked the focus switch. Playback was stopped for safety.",
+    windowRefreshError: "That window is no longer available. Refresh the window list.",
     macroLibrary: "Macro library", macroHint: "Save recordings locally as JSON files", macroName: "Macro name",
     saveMacro: "Save macro", profiles: "Profiles", profilesHint: "Save playback settings and the current macro together",
     noProfile: "No profile selected", profileName: "Profile name", saveProfile: "Save profile",
@@ -60,6 +71,17 @@ const translations = {
     settingsHint: "Настрой параметры повтора текущего макроса", repeat: "Повторение", infinite: "Бесконечно",
     once: "Один раз", fiveTimes: "5 раз", tenTimes: "10 раз", playbackSpeed: "Скорость воспроизведения",
     recordMouseMovement: "Записывать движения мыши", stopOnInput: "Останавливать воспроизведение при использовании клавиатуры или мыши",
+    targetWindow: "Целевое окно", noTargetWindow: "Окно не выбрано", refreshWindows: "Обновить",
+    targetWindowHint: "Выбери приложение, которому нужно отправлять действия макроса.",
+    windowFocusBehavior: "Если другое окно получит фокус", focusDisabled: "Ничего не делать",
+    focusStop: "Остановить воспроизведение", focusKeep: "Вернуться к целевому окну",
+    focusModeHint: "Выбранное окно сохраняется в профилях.",
+    targetNotOpen: "Сейчас не открыто: {title}",
+    focusLostError: "Воспроизведение остановлено: целевое окно потеряло фокус.",
+    chooseTargetError: "Сначала выбери целевое окно.",
+    targetUnavailableError: "Выбранное окно больше недоступно.",
+    focusBlockedError: "Windows запретила переключение. Воспроизведение остановлено для безопасности.",
+    windowRefreshError: "Окно больше недоступно. Обнови список окон.",
     macroLibrary: "Библиотека макросов", macroHint: "Сохраняй записи локально в формате JSON", macroName: "Название макроса",
     saveMacro: "Сохранить макрос", profiles: "Профили", profilesHint: "Сохраняй настройки воспроизведения вместе с текущим макросом",
     noProfile: "Профиль не выбран", profileName: "Название профиля", saveProfile: "Сохранить профиль",
@@ -135,6 +157,7 @@ try {
   if (["auto", "ru", "en"].includes(savedLanguage)) languageMode = savedLanguage;
 } catch (_) {}
 let latestSnapshot = null;
+let availableWindows = [];
 let toastTimeout = null;
 
 function notify(message) {
