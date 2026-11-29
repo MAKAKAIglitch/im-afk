@@ -16,6 +16,10 @@ use tauri::{AppHandle, Emitter};
 
 const MAX_ACTIONS: usize = 200_000;
 
+fn should_interrupt_playback(playing: bool, enabled: bool, already_interrupted: bool) -> bool {
+    playing && enabled && !already_interrupted
+}
+
 pub static APP_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
 
 struct Core {
@@ -234,7 +238,7 @@ impl AppState {
     pub fn on_user_input(&self) {
         let should_stop = {
             let mut core = self.lock();
-            if core.playing && core.settings.stop_on_user_input && !core.playback_interrupted_by_user {
+            if should_interrupt_playback(core.playing, core.settings.stop_on_user_input, core.playback_interrupted_by_user) {
                 core.playback_interrupted_by_user = true;
                 core.status_message = "Your input was detected. Stopping the macro and returning control…".to_string();
                 true
@@ -512,5 +516,28 @@ mod tests {
     fn macro_names_are_limited_to_48_characters() {
         let name = "a".repeat(80);
         assert_eq!(safe_macro_name(&name).unwrap().len(), 48);
+    }
+}
+
+
+#[cfg(test)]
+mod interruption_tests {
+    use super::should_interrupt_playback;
+
+    #[test]
+    fn physical_input_interrupts_active_playback_when_enabled() {
+        assert!(should_interrupt_playback(true, true, false));
+    }
+
+    #[test]
+    fn physical_input_does_not_interrupt_when_disabled_or_idle() {
+        assert!(!should_interrupt_playback(true, false, false));
+        assert!(!should_interrupt_playback(false, true, false));
+        assert!(!should_interrupt_playback(false, false, false));
+    }
+
+    #[test]
+    fn repeated_input_does_not_retrigger_an_existing_interruption() {
+        assert!(!should_interrupt_playback(true, true, true));
     }
 }
