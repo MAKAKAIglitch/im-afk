@@ -1,5 +1,5 @@
 use crate::model::{
-    preview_action, InputEvent, MacroDocument, RecordedAction, Settings, Snapshot,
+    preview_action, InputEvent, MacroDocument, ProfileDocument, RecordedAction, Settings, Snapshot,
 };
 use crate::playback::{self, PlaybackConfig};
 use std::{
@@ -24,6 +24,7 @@ pub static APP_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
 
 struct Core {
     document: MacroDocument,
+    active_profile: Option<String>,
     recording: bool,
     playing: bool,
     recording_started: Option<Instant>,
@@ -36,6 +37,7 @@ struct Core {
 pub struct AppState {
     app: AppHandle,
     macro_dir: PathBuf,
+    profile_dir: PathBuf,
     core: Mutex<Core>,
     playback_stop: Arc<AtomicBool>,
     settings_path: PathBuf,
@@ -44,7 +46,9 @@ pub struct AppState {
 impl AppState {
     pub fn new(app: AppHandle, data_dir: PathBuf) -> std::io::Result<Self> {
         let macro_dir = data_dir.join("macros");
+        let profile_dir = data_dir.join("profiles");
         fs::create_dir_all(&macro_dir)?;
+        fs::create_dir_all(&profile_dir)?;
 
         let last_session = macro_dir.join("last-session.json");
         let document = read_document(&last_session).unwrap_or_default();
@@ -54,8 +58,10 @@ impl AppState {
         Ok(Self {
             app,
             macro_dir,
+            profile_dir,
             core: Mutex::new(Core {
                 document,
+                active_profile: None,
                 recording: false,
                 playing: false,
                 recording_started: None,
@@ -98,6 +104,7 @@ impl AppState {
             recent_actions,
             settings: core.settings.clone(),
             status_message: core.status_message.clone(),
+            active_profile: core.active_profile.clone(),
         }
     }
 
@@ -461,6 +468,100 @@ impl AppState {
         Ok(names)
     }
 
+
+    pub fn save_profile(&self, name: &str) -> Result<Vec<String>, String> {
+        let safe_name = safe_profile_name(name)?;
+        let profile = {
+            let core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before saving a profile.".to_string());
+            }
+            ProfileDocument {
+                version: 1,
+                name: safe_name.clone(),
+                settings: core.settings.clone(),
+                macro_document: core.document.clone(),
+            }
+        };
+        self.write_profile(&safe_name, &profile)?;
+        {
+            let mut core = self.lock();
+            core.active_profile = Some(safe_name.clone());
+        }
+        self.notify(format!("Saved profile: {safe_name}"));
+        self.list_profiles()
+    }
+
+    pub fn load_profile(&self, name: &str) -> Result<Snapshot, String> {
+        let safe_name = safe_profile_name(name)?;
+        let path = self.profile_dir.join(format!("{safe_name}.json"));
+        let profile = read_profile(&path)
+            .ok_or_else(|| format!("Profile not found or invalid: {safe_name}"))?;
+        if profile.version != 1 || profile.macro_document.actions.len() > MAX_ACTIONS {
+            return Err("This profile version is not supported or contains too many actions.".to_string());
+        }
+        {
+            let core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before loading a profile.".to_string());
+            }
+        }
+        self.write_settings(&profile.settings)?;
+        {
+            let mut core = self.lock();
+            if core.recording || core.playing {
+                return Err("Stop recording and playback before loading a profile.".to_string());
+            }
+            core.settings = profile.settings;
+            core.document = profile.macro_document;
+            core.active_profile = Some(safe_name.clone());
+            core.status_message = format!("Loaded profile: {safe_name}");
+        }
+        self.emit_update();
+        Ok(self.snapshot())
+    }
+
+    pub fn delete_profile(&self, name: &str) -> Result<Vec<String>, String> {
+        let safe_name = safe_profile_name(name)?;
+        let path = self.profile_dir.join(format!("{safe_name}.json"));
+        if !path.exists() {
+            return Err("Profile file does not exist.".to_string());
+        }
+        fs::remove_file(path).map_err(|error| format!("Could not delete profile: {error}"))?;
+        {
+            let mut core = self.lock();
+            if core.active_profile.as_deref() == Some(&safe_name) {
+                core.active_profile = None;
+            }
+        }
+        self.notify(format!("Deleted profile: {safe_name}"));
+        self.list_profiles()
+    }
+
+    pub fn list_profiles(&self) -> Result<Vec<String>, String> {
+        let entries = fs::read_dir(&self.profile_dir)
+            .map_err(|error| format!("Could not read profile library: {error}"))?;
+        let mut names = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|value| value.to_str()) == Some("json") {
+                if let Some(stem) = path.file_stem().and_then(|value| value.to_str()) {
+                    names.push(stem.to_string());
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    fn write_profile(&self, name: &str, profile: &ProfileDocument) -> Result<(), String> {
+        let safe_name = safe_profile_name(name)?;
+        let path = self.profile_dir.join(format!("{safe_name}.json"));
+        let encoded = serde_json::to_vec_pretty(profile)
+            .map_err(|error| format!("Could not encode profile: {error}"))?;
+        fs::write(path, encoded).map_err(|error| format!("Could not save profile: {error}"))
+    }
+
     fn write_settings(&self, settings: &Settings) -> Result<(), String> {
         let encoded = serde_json::to_vec_pretty(settings)
             .map_err(|error| format!("Could not encode settings: {error}"))?;
@@ -487,6 +588,24 @@ fn read_document(path: &Path) -> Option<MacroDocument> {
     serde_json::from_slice(&bytes).ok()
 }
 
+fn read_profile(path: &Path) -> Option<ProfileDocument> {
+    let bytes = fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn safe_profile_name(name: &str) -> Result<String, String> {
+    let safe: String = name
+        .trim()
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric() || *character == '-' || *character == '_')
+        .take(48)
+        .collect();
+    if safe.is_empty() {
+        return Err("Use a profile name containing letters, numbers, - or _.".to_string());
+    }
+    Ok(safe)
+}
+
 fn safe_macro_name(name: &str) -> Result<String, String> {
     let safe: String = name
         .trim()
@@ -503,13 +622,19 @@ fn safe_macro_name(name: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_macro_name;
+    use super::{safe_macro_name, safe_profile_name};
 
     #[test]
     fn macro_names_are_confined_to_safe_ascii_characters() {
         assert_eq!(safe_macro_name("  walk-cycle_01  ").unwrap(), "walk-cycle_01");
         assert_eq!(safe_macro_name("../private/macro.json").unwrap(), "privatemacrojson");
         assert!(safe_macro_name("...///").is_err());
+    }
+
+    #[test]
+    fn profile_names_are_confined_to_safe_ascii_characters() {
+        assert_eq!(safe_profile_name("  Minecraft-AFK_01  ").unwrap(), "Minecraft-AFK_01");
+        assert!(safe_profile_name("...///").is_err());
     }
 
     #[test]
