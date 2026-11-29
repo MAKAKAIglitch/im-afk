@@ -5,10 +5,11 @@ use crate::{
 use std::{ptr, thread};
 use windows_sys::Win32::{
     Foundation::GetLastError,
+    UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey},
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, RegisterHotKey, SetWindowsHookExW,
-        UnhookWindowsHookEx, UnregisterHotKey, HC_ACTION, KBDLLHOOKSTRUCT,
+        CallNextHookEx, GetMessageW, SetWindowsHookExW,
+        UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT,
         LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSLLHOOKSTRUCT, MSG,
         WH_KEYBOARD_LL, WH_MOUSE_LL, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP,
         WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
@@ -111,7 +112,7 @@ fn run_message_loop() {
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-    if code == HC_ACTION {
+    if code == HC_ACTION as i32 {
         if let Some(state) = APP_STATE.get() {
             let data = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
             if data.flags & LLKHF_INJECTED == 0

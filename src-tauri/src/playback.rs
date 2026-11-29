@@ -20,9 +20,9 @@ use windows_sys::Win32::{
             MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
             MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_RIGHTDOWN,
             MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
-            MOUSEEVENTF_XUP, XBUTTON1, XBUTTON2,
+            MOUSEEVENTF_XUP,
         },
-        WindowsAndMessaging::SetCursorPos,
+        WindowsAndMessaging::{SetCursorPos, XBUTTON1, XBUTTON2},
     },
 };
 
