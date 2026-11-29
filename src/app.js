@@ -7,7 +7,7 @@ const invoke = window.__TAURI__ && window.__TAURI__.core
 const $ = (id) => document.getElementById(id);
 const translations = {
   en: {
-    language: "Language", system: "System", ready: "Ready", recordedActions: "Recorded actions",
+    language: "Language", system: "System", macroEngine: "Macro Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
     noActions: "No actions yet", recordingTime: "Recording time", currentMacroDuration: "Current macro duration",
     quickControls: "Quick controls", hotkeysHint: "Global hotkeys work while im-afk is running", idle: "Idle",
     recordToggle: "Start / stop recording", captureHint: "Capture keyboard and mouse actions", record: "Record",
@@ -47,7 +47,7 @@ const translations = {
     moveTo: "Move to {coordinates}"
   },
   ru: {
-    language: "Язык", system: "Системный", ready: "Готово", recordedActions: "Записанные действия",
+    language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
     noActions: "Пока нет действий", recordingTime: "Время записи", currentMacroDuration: "Длительность текущего макроса",
     quickControls: "Быстрое управление", hotkeysHint: "Глобальные клавиши работают, пока запущен im-afk", idle: "Ожидание",
     recordToggle: "Начать / остановить запись", captureHint: "Запись действий клавиатуры и мыши", record: "Запись",
