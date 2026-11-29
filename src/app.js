@@ -132,7 +132,7 @@ function setLanguage(mode) {
 
 try {
   const savedLanguage = localStorage.getItem("im-afk-language");
-  if (savedLanguage) languageMode = savedLanguage;
+  if (["auto", "ru", "en"].includes(savedLanguage)) languageMode = savedLanguage;
 } catch (_) {}
 let latestSnapshot = null;
 let toastTimeout = null;
