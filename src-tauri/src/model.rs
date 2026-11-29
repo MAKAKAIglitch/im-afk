@@ -66,6 +66,15 @@ impl Default for MacroDocument {
     }
 }
 
+/// A portable local preset containing playback settings and its own macro.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileDocument {
+    pub version: u32,
+    pub name: String,
+    pub settings: Settings,
+    pub macro_document: MacroDocument,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionPreview {
     pub time: String,
@@ -104,6 +113,7 @@ pub struct Snapshot {
     pub recent_actions: Vec<ActionPreview>,
     pub settings: Settings,
     pub status_message: String,
+    pub active_profile: Option<String>,
 }
 
 pub fn preview_action(action: &RecordedAction) -> ActionPreview {
