@@ -7,6 +7,7 @@ mod input;
 mod model;
 mod playback;
 mod state;
+mod window;
 
 use model::Snapshot;
 use state::AppState;
