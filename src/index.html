@@ -23,78 +23,78 @@
           <p>Macro Engine <span>·</span> v0.1.0</p>
         </div>
       </div>
-      <div class="status-pill" id="statusPill">
+      <div class="topbar-actions"><label class="language-control"><span data-i18n="language">Language</span><select id="languageSelect" aria-label="Language"><option value="auto">System</option><option value="ru">Русский</option><option value="en">English</option></select></label><div class="status-pill" id="statusPill">
         <span class="status-dot"></span>
-        <span id="statusText">Ready</span>
-      </div>
+        <span id="statusText" data-i18n="ready">Ready</span>
+      </div></div>
     </header>
 
     <section class="stats-grid" aria-label="Recording statistics">
       <article class="panel stat-card">
         <div class="stat-heading">
-          <span>Recorded actions</span>
+          <span data-i18n="recordedActions">Recorded actions</span>
           <span class="stat-icon">⌘</span>
         </div>
         <strong id="actionCount">0</strong>
-        <span class="stat-foot" id="actionFoot">No actions yet</span>
+        <span class="stat-foot" id="actionFoot" data-i18n="noActions">No actions yet</span>
       </article>
       <article class="panel stat-card">
         <div class="stat-heading">
-          <span>Recording time</span>
+          <span data-i18n="recordingTime">Recording time</span>
           <span class="stat-icon">◷</span>
         </div>
         <strong id="recordingTime">00:00</strong>
-        <span class="stat-foot" id="durationFoot">Current macro duration</span>
+        <span class="stat-foot" id="durationFoot" data-i18n="currentMacroDuration">Current macro duration</span>
       </article>
     </section>
 
     <section class="panel controls-panel">
       <div class="section-heading">
         <div>
-          <h2>Quick controls</h2>
-          <p>Global hotkeys work while im-afk is running</p>
+          <h2 data-i18n="quickControls">Quick controls</h2>
+          <p data-i18n="hotkeysHint">Global hotkeys work while im-afk is running</p>
         </div>
-        <span class="state-label" id="modeLabel">Idle</span>
+        <span class="state-label" id="modeLabel" data-i18n="idle">Idle</span>
       </div>
 
       <div class="control-row">
         <div class="control-copy">
-          <span class="control-title">Start / stop recording</span>
-          <span class="control-subtitle">Capture keyboard and mouse actions</span>
+          <span class="control-title" data-i18n="recordToggle">Start / stop recording</span>
+          <span class="control-subtitle" data-i18n="captureHint">Capture keyboard and mouse actions</span>
         </div>
         <div class="control-actions">
           <kbd>F7</kbd>
           <button class="button button-primary" id="recordButton" type="button">
             <span class="button-symbol" id="recordSymbol">●</span>
-            <span id="recordButtonText">Record</span>
+            <span id="recordButtonText" data-i18n="record">Record</span>
           </button>
         </div>
       </div>
 
       <div class="control-row">
         <div class="control-copy">
-          <span class="control-title">Play / stop playback</span>
-          <span class="control-subtitle">Replay the recorded sequence</span>
+          <span class="control-title" data-i18n="playToggle">Play / stop playback</span>
+          <span class="control-subtitle" data-i18n="playHint">Replay the recorded sequence</span>
         </div>
         <div class="control-actions">
           <kbd>F8</kbd>
           <button class="button button-secondary" id="playButton" type="button" disabled>
             <span class="button-symbol">▶</span>
-            <span id="playButtonText">Play</span>
+            <span id="playButtonText" data-i18n="play">Play</span>
           </button>
         </div>
       </div>
 
       <div class="control-row control-row-last">
         <div class="control-copy">
-          <span class="control-title">Emergency stop</span>
-          <span class="control-subtitle">Stop playback and release held inputs</span>
+          <span class="control-title" data-i18n="emergencyStop">Emergency stop</span>
+          <span class="control-subtitle" data-i18n="emergencyHint">Stop playback and release held inputs</span>
         </div>
         <div class="control-actions">
           <kbd class="kbd-warning">F9</kbd>
           <button class="button button-danger" id="stopButton" type="button">
             <span class="button-symbol">■</span>
-            Stop
+            <span data-i18n="stop">Stop</span>
           </button>
         </div>
       </div>
@@ -104,54 +104,54 @@
     <section class="panel activity-panel">
       <div class="section-heading activity-heading">
         <div>
-          <h2>Last recorded actions</h2>
-          <p>Latest events from the current macro</p>
+          <h2 data-i18n="lastActions">Last recorded actions</h2>
+          <p data-i18n="latestEvents">Latest events from the current macro</p>
         </div>
         <span class="count-chip" id="recentCount">0 events</span>
       </div>
       <div class="activity-list" id="activityList">
         <div class="empty-state">
           <span class="empty-icon">⌁</span>
-          <strong>Nothing recorded yet</strong>
-          <span>Press F7 or click Record to begin</span>
+          <strong data-i18n="nothingRecorded">Nothing recorded yet</strong>
+          <span data-i18n="pressF7">Press F7 or click Record to begin</span>
         </div>
       </div>
       <div class="activity-footer">
-        <span>Input stays on this device</span>
-        <button class="text-button" id="clearButton" type="button" disabled>Clear recording</button>
+        <span data-i18n="localInput">Input stays on this device</span>
+        <button class="text-button" id="clearButton" type="button" disabled data-i18n="clearRecording">Clear recording</button>
       </div>
     </section>
 
     <section class="panel settings-panel">
       <div class="section-heading">
         <div>
-          <h2>Playback settings</h2>
-          <p>Adjust how the current macro is replayed</p>
+          <h2 data-i18n="playbackSettings">Playback settings</h2>
+          <p data-i18n="settingsHint">Adjust how the current macro is replayed</p>
         </div>
       </div>
       <div class="settings-grid">
         <label class="setting-control">
-          <span>Repeat</span>
+          <span data-i18n="repeat">Repeat</span>
           <select id="repeatMode">
-            <option value="forever">Infinite</option>
-            <option value="1">Once</option>
-            <option value="5">5 times</option>
-            <option value="10">10 times</option>
+            <option value="forever" data-i18n="infinite">Infinite</option>
+            <option value="1" data-i18n="once">Once</option>
+            <option value="5" data-i18n="fiveTimes">5 times</option>
+            <option value="10" data-i18n="tenTimes">10 times</option>
           </select>
         </label>
         <label class="setting-control speed-control">
-          <span class="speed-label"><span>Playback speed</span><strong id="speedValue">100%</strong></span>
+          <span class="speed-label"><span data-i18n="playbackSpeed">Playback speed</span><strong id="speedValue">100%</strong></span>
           <input id="speedRange" type="range" min="50" max="200" step="10" value="100">
         </label>
         <label class="setting-check">
           <input id="captureMouseMoves" type="checkbox" checked>
           <span class="checkmark"></span>
-          <span>Record mouse movement</span>
+          <span data-i18n="recordMouseMovement">Record mouse movement</span>
         </label>
         <label class="setting-check">
           <input id="stopOnUserInput" type="checkbox" checked>
           <span class="checkmark"></span>
-          <span>Stop playback when I use the keyboard or mouse</span>
+          <span data-i18n="stopOnInput">Stop playback when I use the keyboard or mouse</span>
         </label>
       </div>
     </section>
@@ -159,13 +159,13 @@
     <section class="panel save-panel">
       <div class="section-heading">
         <div>
-          <h2>Macro library</h2>
-          <p>Save recordings locally as JSON files</p>
+          <h2 data-i18n="macroLibrary">Macro library</h2>
+          <p data-i18n="macroHint">Save recordings locally as JSON files</p>
         </div>
       </div>
       <div class="save-row">
-        <input id="macroName" type="text" maxlength="48" value="my-macro" aria-label="Macro name">
-        <button class="button button-secondary" id="saveButton" type="button" disabled>Save macro</button>
+        <input id="macroName" type="text" maxlength="48" value="my-macro" aria-label="Macro name" data-i18n-aria="macroName">
+        <button class="button button-secondary" id="saveButton" type="button" disabled data-i18n="saveMacro">Save macro</button>
       </div>
       <div class="saved-list" id="savedList"></div>
     </section>
@@ -173,21 +173,21 @@
     <section class="panel save-panel profiles-panel">
       <div class="section-heading">
         <div>
-          <h2>Profiles</h2>
-          <p>Save playback settings and the current macro together</p>
+          <h2 data-i18n="profiles">Profiles</h2>
+          <p data-i18n="profilesHint">Save playback settings and the current macro together</p>
         </div>
-        <span class="count-chip" id="activeProfileLabel">No profile selected</span>
+        <span class="count-chip" id="activeProfileLabel" data-i18n="noProfile">No profile selected</span>
       </div>
       <div class="save-row">
-        <input id="profileName" type="text" maxlength="48" value="default-profile" aria-label="Profile name">
-        <button class="button button-primary" id="saveProfileButton" type="button">Save profile</button>
+        <input id="profileName" type="text" maxlength="48" value="default-profile" aria-label="Profile name" data-i18n-aria="profileName">
+        <button class="button button-primary" id="saveProfileButton" type="button" data-i18n="saveProfile">Save profile</button>
       </div>
       <div class="saved-list" id="profilesList"></div>
     </section>
 
     <footer class="footer">
       <span>im-afk</span>
-      <span>Windows only <i>·</i> Local-first <i>·</i> Built with Rust</span>
+      <span data-i18n="footer">Windows only <i>·</i> Local-first <i>·</i> Built with Rust</span>
     </footer>
   </main>
 
