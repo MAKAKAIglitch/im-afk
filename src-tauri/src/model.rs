@@ -211,17 +211,17 @@ mod tests {
         assert_eq!(decoded.duration_us, 2_500_000);
         assert_eq!(decoded.actions.len(), 3);
         assert!(matches!(
-            decoded.actions[0].event,
+            &decoded.actions[0].event,
             InputEvent::KeyDown { vk_code: 0x57, .. }
         ));
         assert!(matches!(
-            decoded.actions[1].event,
+            &decoded.actions[1].event,
             InputEvent::MouseButtonUp {
                 button: MouseButton::Left
             }
         ));
         assert!(matches!(
-            decoded.actions[2].event,
+            &decoded.actions[2].event,
             InputEvent::MouseWheel {
                 delta: -120,
                 horizontal: true
