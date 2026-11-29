@@ -366,7 +366,7 @@ impl AppState {
         };
 
         if config.window_focus_mode != "disabled" {
-            if let Err(error) = crate::window::enforce_playback_focus(
+            if let Err(error) = crate::window::prepare_playback_target(
                 &config.window_focus_mode,
                 config.target_window_exe_path.as_deref(),
                 config.target_window_title.as_deref(),
