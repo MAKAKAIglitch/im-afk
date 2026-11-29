@@ -501,6 +501,19 @@ $("captureMouseMoves").addEventListener("change", () => {
 $("stopOnUserInput").addEventListener("change", () => {
   runCommand("set_stop_on_user_input", { enabled: $("stopOnUserInput").checked });
 });
+$("windowFocusMode").addEventListener("change", () => {
+  runCommand("set_window_focus_mode", { mode: $("windowFocusMode").value });
+});
+$("targetWindow").addEventListener("change", async () => {
+  const value = $("targetWindow").value;
+  const selected = value !== "" && /^\d+$/.test(value) ? availableWindows[Number(value)] : null;
+  await runCommand("set_target_window", {
+    executablePath: selected ? selected.executable_path : null,
+    title: selected ? selected.title : null
+  });
+  await refreshWindows();
+});
+$("refreshWindowsButton").addEventListener("click", refreshWindows);
 
 async function updateSettings() {
   const mode = $("repeatMode").value;
@@ -523,4 +536,5 @@ applyTranslations();
 refresh();
 refreshMacros();
 refreshProfiles();
+refreshWindows();
 window.setInterval(refresh, 350);
