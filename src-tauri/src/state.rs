@@ -236,6 +236,9 @@ impl AppState {
         }
         let settings = {
             let mut core = self.lock();
+            if core.playing {
+                return Err("Stop playback before changing window focus settings.".to_string());
+            }
             core.settings.window_focus_mode = mode.to_string();
             core.settings.clone()
         };
@@ -263,6 +266,9 @@ impl AppState {
 
         let settings = {
             let mut core = self.lock();
+            if core.playing {
+                return Err("Stop playback before changing the target window.".to_string());
+            }
             if let Some(path) = selected {
                 core.settings.target_window_exe_path = Some(path.to_string());
                 core.settings.target_window_title = Some(selected_title.to_string());
