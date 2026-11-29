@@ -50,12 +50,12 @@ fn clear_macro(state: State<'_, Arc<AppState>>) -> Result<Snapshot, String> {
 }
 
 #[tauri::command(rename_all = "camelCase")]
-fn set_capture_mouse_moves(state: State<'_, Arc<AppState>>, enabled: bool) -> Snapshot {
+fn set_capture_mouse_moves(state: State<'_, Arc<AppState>>, enabled: bool) -> Result<Snapshot, String> {
     state.set_capture_mouse_moves(enabled)
 }
 
 #[tauri::command(rename_all = "camelCase")]
-fn set_stop_on_user_input(state: State<'_, Arc<AppState>>, enabled: bool) -> Snapshot {
+fn set_stop_on_user_input(state: State<'_, Arc<AppState>>, enabled: bool) -> Result<Snapshot, String> {
     state.set_stop_on_user_input(enabled)
 }
 
@@ -65,7 +65,7 @@ fn update_playback_settings(
     repeat_forever: bool,
     repeat_count: u32,
     speed_percent: u32,
-) -> Snapshot {
+) -> Result<Snapshot, String> {
     state.update_playback_settings(repeat_forever, repeat_count, speed_percent)
 }
 

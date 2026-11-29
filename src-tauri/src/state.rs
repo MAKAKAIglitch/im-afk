@@ -208,26 +208,26 @@ impl AppState {
         }
     }
 
-    pub fn set_capture_mouse_moves(&self, enabled: bool) -> Snapshot {
+    pub fn set_capture_mouse_moves(&self, enabled: bool) -> Result<Snapshot, String> {
         let settings = {
             let mut core = self.lock();
             core.settings.capture_mouse_moves = enabled;
             core.settings.clone()
         };
-        let _ = self.write_settings(&settings);
+        self.write_settings(&settings)?;
         self.emit_update();
-        self.snapshot()
+        Ok(self.snapshot())
     }
 
-    pub fn set_stop_on_user_input(&self, enabled: bool) -> Snapshot {
+    pub fn set_stop_on_user_input(&self, enabled: bool) -> Result<Snapshot, String> {
         let settings = {
             let mut core = self.lock();
             core.settings.stop_on_user_input = enabled;
             core.settings.clone()
         };
-        let _ = self.write_settings(&settings);
+        self.write_settings(&settings)?;
         self.emit_update();
-        self.snapshot()
+        Ok(self.snapshot())
     }
 
     /// Called only for physical, non-injected input reported by the Windows hooks.
@@ -253,7 +253,7 @@ impl AppState {
         repeat_forever: bool,
         repeat_count: u32,
         speed_percent: u32,
-    ) -> Snapshot {
+    ) -> Result<Snapshot, String> {
         let mut core = self.lock();
         core.settings.repeat_forever = repeat_forever;
         core.settings.repeat_count = repeat_count.clamp(1, 10_000);
@@ -271,7 +271,7 @@ impl AppState {
         repeat_count: u32,
         speed_percent: u32,
     ) -> Result<Snapshot, String> {
-        let (actions, duration_us, config) = {
+        let (actions, duration_us, config, settings) = {
             let mut core = self.lock();
             if core.recording {
                 return Err("Stop recording before playback.".to_string());
@@ -300,8 +300,15 @@ impl AppState {
                     repeat_count: core.settings.repeat_count,
                     speed_percent: core.settings.speed_percent,
                 },
+                core.settings.clone(),
             )
         };
+
+        if let Err(error) = self.write_settings(&settings) {
+            self.lock().playing = false;
+            self.set_status(format!("Could not save playback settings: {error}"));
+            return Err(error);
+        }
 
         self.playback_stop.store(false, Ordering::SeqCst);
         self.emit_update();
