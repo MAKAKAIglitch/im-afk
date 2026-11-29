@@ -16,10 +16,10 @@ if errorlevel 1 (
   exit /b 1
 )
 
-cargo tauri --version >nul 2>nul
+cargo tauri --version 2>&1 | findstr /C:"2.13.0" >nul
 if errorlevel 1 (
   echo [im-afk] Installing the pinned Tauri CLI 2.13.0...
-  cargo install tauri-cli --version 2.13.0 --locked
+  cargo install tauri-cli --version 2.13.0 --locked --force
   if errorlevel 1 exit /b 1
 )
 

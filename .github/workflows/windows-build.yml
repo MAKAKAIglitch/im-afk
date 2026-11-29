@@ -33,6 +33,9 @@ jobs:
       - name: Check frontend JavaScript
         run: node --check src/app.js
 
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Install pinned Tauri CLI
         run: cargo install tauri-cli --version 2.13.0 --locked
 
