@@ -19,24 +19,44 @@
   --yellow: #fbbf24;
 }
 * { box-sizing: border-box; }
-html { min-width: 760px; min-height: 100%; background: transparent; }
+html {
+  min-width: 760px;
+  min-height: 100%;
+  background: transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 body {
   margin: 0;
   min-width: 760px;
   min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background:
     radial-gradient(ellipse at 82% -15%, rgba(139,92,246,.13), transparent 34rem),
     rgba(23,25,35,.25);
+}
+/* Keep the interface non-selectable while preserving normal text editing. */
+body, body * { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable="true"], [contenteditable=""] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .42; }
 .app-shell { width: min(100% - 64px, 920px); margin: 0 auto; padding: 0 0 24px; }
 .topbar {
+  position: sticky; top: 0; z-index: 100;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   width: calc(100% + 64px); margin: 0 0 24px -32px; min-height: 66px; padding: 10px 24px;
   border: 1px solid rgba(255,255,255,.09); border-top: 0; border-radius: 0 0 16px 16px;
-  background: rgba(23,25,35,.25);
+  background: rgba(23,25,35,.75);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
   backdrop-filter: blur(26px) saturate(165%);
   box-shadow: 0 10px 34px rgba(0,0,0,.16);
