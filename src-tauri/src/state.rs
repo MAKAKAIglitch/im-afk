@@ -530,7 +530,7 @@ impl AppState {
         fs::remove_file(path).map_err(|error| format!("Could not delete profile: {error}"))?;
         {
             let mut core = self.lock();
-            if core.active_profile.as_deref() == Some(&safe_name) {
+            if core.active_profile.as_deref() == Some(safe_name.as_str()) {
                 core.active_profile = None;
             }
         }
