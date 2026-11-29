@@ -365,6 +365,18 @@ impl AppState {
             )
         };
 
+        if config.window_focus_mode != "disabled" {
+            if let Err(error) = crate::window::enforce_playback_focus(
+                &config.window_focus_mode,
+                config.target_window_exe_path.as_deref(),
+                config.target_window_title.as_deref(),
+            ) {
+                self.lock().playing = false;
+                self.set_status(error.clone());
+                return Err(error);
+            }
+        }
+
         if let Err(error) = self.write_settings(&settings) {
             self.lock().playing = false;
             self.set_status(format!("Could not save playback settings: {error}"));
