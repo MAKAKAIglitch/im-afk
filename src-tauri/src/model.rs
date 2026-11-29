@@ -165,3 +165,84 @@ fn key_name(vk: u32) -> String {
         _ => format!("VK {vk:02X}"),
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macro_document_round_trips_key_and_mouse_events() {
+        let document = MacroDocument {
+            version: 1,
+            name: "test-sequence".to_string(),
+            duration_us: 2_500_000,
+            actions: vec![
+                RecordedAction {
+                    at_us: 120_000,
+                    event: InputEvent::KeyDown {
+                        vk_code: 0x57,
+                        scan_code: 0x11,
+                        extended: false,
+                    },
+                },
+                RecordedAction {
+                    at_us: 840_000,
+                    event: InputEvent::MouseButtonUp {
+                        button: MouseButton::Left,
+                    },
+                },
+                RecordedAction {
+                    at_us: 1_200_000,
+                    event: InputEvent::MouseWheel {
+                        delta: -120,
+                        horizontal: true,
+                    },
+                },
+            ],
+        };
+
+        let encoded = serde_json::to_string(&document).expect("document should serialize");
+        let decoded: MacroDocument =
+            serde_json::from_str(&encoded).expect("document should deserialize");
+
+        assert_eq!(decoded.version, 1);
+        assert_eq!(decoded.name, "test-sequence");
+        assert_eq!(decoded.duration_us, 2_500_000);
+        assert_eq!(decoded.actions.len(), 3);
+        assert!(matches!(
+            decoded.actions[0].event,
+            InputEvent::KeyDown { vk_code: 0x57, .. }
+        ));
+        assert!(matches!(
+            decoded.actions[1].event,
+            InputEvent::MouseButtonUp {
+                button: MouseButton::Left
+            }
+        ));
+        assert!(matches!(
+            decoded.actions[2].event,
+            InputEvent::MouseWheel {
+                delta: -120,
+                horizontal: true
+            }
+        ));
+    }
+
+    #[test]
+    fn action_preview_formats_elapsed_time_and_key_name() {
+        let action = RecordedAction {
+            at_us: 1_234_567,
+            event: InputEvent::KeyDown {
+                vk_code: 0x20,
+                scan_code: 0x39,
+                extended: false,
+            },
+        };
+
+        let preview = preview_action(&action);
+        assert_eq!(preview.time, "00:01.234");
+        assert_eq!(preview.label, "SPACE");
+        assert_eq!(preview.detail, "Key down");
+    }
+}
