@@ -115,27 +115,27 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: usize, lparam: isize)
     if code == HC_ACTION as i32 {
         if let Some(state) = APP_STATE.get() {
             let data = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
-            if data.flags & LLKHF_INJECTED == 0
-                && data.vkCode != VK_F7
-                && data.vkCode != VK_F8
-                && data.vkCode != VK_F9
-            {
-                let event = match wparam as u32 {
-                    WM_KEYDOWN | WM_SYSKEYDOWN => Some(InputEvent::KeyDown {
-                        vk_code: data.vkCode,
-                        scan_code: data.scanCode,
-                        extended: data.flags & LLKHF_EXTENDED != 0,
-                    }),
-                    WM_KEYUP | WM_SYSKEYUP => Some(InputEvent::KeyUp {
-                        vk_code: data.vkCode,
-                        scan_code: data.scanCode,
-                        extended: data.flags & LLKHF_EXTENDED != 0,
-                    }),
-                    _ => None,
-                };
-                if let Some(event) = event {
-                    state.on_user_input();
-                    state.record_action(event);
+            if data.flags & LLKHF_INJECTED == 0 {
+                // Even reserved hotkeys count as deliberate user input during playback.
+                state.on_user_input();
+
+                if data.vkCode != VK_F7 && data.vkCode != VK_F8 && data.vkCode != VK_F9 {
+                    let event = match wparam as u32 {
+                        WM_KEYDOWN | WM_SYSKEYDOWN => Some(InputEvent::KeyDown {
+                            vk_code: data.vkCode,
+                            scan_code: data.scanCode,
+                            extended: data.flags & LLKHF_EXTENDED != 0,
+                        }),
+                        WM_KEYUP | WM_SYSKEYUP => Some(InputEvent::KeyUp {
+                            vk_code: data.vkCode,
+                            scan_code: data.scanCode,
+                            extended: data.flags & LLKHF_EXTENDED != 0,
+                        }),
+                        _ => None,
+                    };
+                    if let Some(event) = event {
+                        state.record_action(event);
+                    }
                 }
             }
         }
