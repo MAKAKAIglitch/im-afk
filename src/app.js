@@ -5,6 +5,113 @@ const invoke = window.__TAURI__ && window.__TAURI__.core
   : null;
 
 const $ = (id) => document.getElementById(id);
+const translations = {
+  en: {
+    language: "Language", system: "System", ready: "Ready", recordedActions: "Recorded actions",
+    noActions: "No actions yet", recordingTime: "Recording time", currentMacroDuration: "Current macro duration",
+    quickControls: "Quick controls", hotkeysHint: "Global hotkeys work while im-afk is running", idle: "Idle",
+    recordToggle: "Start / stop recording", captureHint: "Capture keyboard and mouse actions", record: "Record",
+    stopRecording: "Stop recording", playToggle: "Play / stop playback", playHint: "Replay the recorded sequence",
+    play: "Play", stopPlayback: "Stop playback", emergencyStop: "Emergency stop",
+    emergencyHint: "Stop playback and release held inputs", stop: "Stop", lastActions: "Last recorded actions",
+    latestEvents: "Latest events from the current macro", nothingRecorded: "Nothing recorded yet",
+    pressF7: "Press F7 or click Record to begin", localInput: "Input stays on this device",
+    clearRecording: "Clear recording", playbackSettings: "Playback settings",
+    settingsHint: "Adjust how the current macro is replayed", repeat: "Repeat", infinite: "Infinite",
+    once: "Once", fiveTimes: "5 times", tenTimes: "10 times", playbackSpeed: "Playback speed",
+    recordMouseMovement: "Record mouse movement", stopOnInput: "Stop playback when I use the keyboard or mouse",
+    macroLibrary: "Macro library", macroHint: "Save recordings locally as JSON files", macroName: "Macro name",
+    saveMacro: "Save macro", profiles: "Profiles", profilesHint: "Save playback settings and the current macro together",
+    noProfile: "No profile selected", profileName: "Profile name", saveProfile: "Save profile",
+    footer: "Windows only · Local-first · Built with Rust", load: "Load", delete: "Delete",
+    actionCountOne: "1 action captured", actionCountMany: "{count} actions captured",
+    eventCountOne: "1 event", eventCountMany: "{count} events",
+    recording: "Recording", playing: "Playing", savedProfile: "Saved profile: {name}",
+    loadedProfile: "Loaded profile: {name}", deletedProfile: "Deleted profile: {name}",
+    keyDown: "Key down", keyUp: "Key up", buttonDown: "Button down", buttonUp: "Button up",
+    wheel: "Wheel", horizontalWheel: "Horizontal wheel", mouse: "Mouse",
+    mouseLeft: "Mouse Left", mouseRight: "Mouse Right", mouseMiddle: "Mouse Middle",
+    mouseX1: "Mouse X1", mouseX2: "Mouse X2",
+    runtimeMissing: "The Tauri runtime is not available. Run this page through the desktop app.",
+    loadMacro: "Load macro", deleteMacro: "Delete macro", loadProfile: "Load profile", deleteProfile: "Delete profile"
+  },
+  ru: {
+    language: "Язык", system: "Системный", ready: "Готово", recordedActions: "Записанные действия",
+    noActions: "Пока нет действий", recordingTime: "Время записи", currentMacroDuration: "Длительность текущего макроса",
+    quickControls: "Быстрое управление", hotkeysHint: "Глобальные клавиши работают, пока запущен im-afk", idle: "Ожидание",
+    recordToggle: "Начать / остановить запись", captureHint: "Запись действий клавиатуры и мыши", record: "Запись",
+    stopRecording: "Остановить запись", playToggle: "Запуск / остановка воспроизведения", playHint: "Повторить записанную последовательность",
+    play: "Воспроизвести", stopPlayback: "Остановить воспроизведение", emergencyStop: "Экстренная остановка",
+    emergencyHint: "Остановить воспроизведение и отпустить зажатые клавиши", stop: "Стоп", lastActions: "Последние действия",
+    latestEvents: "Последние события текущего макроса", nothingRecorded: "Пока ничего не записано",
+    pressF7: "Нажми F7 или кнопку записи, чтобы начать", localInput: "Ввод обрабатывается на этом устройстве",
+    clearRecording: "Очистить запись", playbackSettings: "Настройки воспроизведения",
+    settingsHint: "Настрой параметры повтора текущего макроса", repeat: "Повторение", infinite: "Бесконечно",
+    once: "Один раз", fiveTimes: "5 раз", tenTimes: "10 раз", playbackSpeed: "Скорость воспроизведения",
+    recordMouseMovement: "Записывать движения мыши", stopOnInput: "Останавливать воспроизведение при использовании клавиатуры или мыши",
+    macroLibrary: "Библиотека макросов", macroHint: "Сохраняй записи локально в формате JSON", macroName: "Название макроса",
+    saveMacro: "Сохранить макрос", profiles: "Профили", profilesHint: "Сохраняй настройки воспроизведения вместе с текущим макросом",
+    noProfile: "Профиль не выбран", profileName: "Название профиля", saveProfile: "Сохранить профиль",
+    footer: "Только Windows · Локальная работа · На Rust", load: "Загрузить", delete: "Удалить",
+    actionCountOne: "Записано 1 действие", actionCountMany: "Записано действий: {count}",
+    eventCountOne: "1 событие", eventCountMany: "Событий: {count}",
+    recording: "Идёт запись", playing: "Воспроизведение", savedProfile: "Профиль сохранён: {name}",
+    loadedProfile: "Профиль загружен: {name}", deletedProfile: "Профиль удалён: {name}",
+    keyDown: "Нажатие клавиши", keyUp: "Отпускание клавиши", buttonDown: "Нажатие кнопки", buttonUp: "Отпускание кнопки",
+    wheel: "Колесо мыши", horizontalWheel: "Горизонтальная прокрутка", mouse: "Мышь",
+    mouseLeft: "Левая кнопка мыши", mouseRight: "Правая кнопка мыши", mouseMiddle: "Средняя кнопка мыши",
+    mouseX1: "Кнопка мыши X1", mouseX2: "Кнопка мыши X2",
+    runtimeMissing: "Среда Tauri недоступна. Запусти страницу через приложение.",
+    loadMacro: "Загрузить макрос", deleteMacro: "Удалить макрос", loadProfile: "Загрузить профиль", deleteProfile: "Удалить профиль"
+  }
+};
+
+let languageMode = "auto";
+let currentLanguage = "en";
+
+function detectSystemLanguage() {
+  const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language || "en"];
+  return candidates.some((value) => String(value).toLowerCase().startsWith("ru")) ? "ru" : "en";
+}
+
+function t(key, values) {
+  const dictionary = translations[currentLanguage] || translations.en;
+  let value = dictionary[key] || translations.en[key] || key;
+  if (values) {
+    for (const [name, replacement] of Object.entries(values)) {
+      value = value.replaceAll("{" + name + "}", String(replacement));
+    }
+  }
+  return value;
+}
+
+function applyTranslations() {
+  currentLanguage = languageMode === "auto" ? detectSystemLanguage() : languageMode;
+  document.documentElement.lang = currentLanguage;
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    const key = element.dataset.i18n;
+    if (element.id === "activeProfileLabel" && latestSnapshot?.active_profile) return;
+    element.textContent = t(key);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAria));
+  });
+  $("languageSelect").value = languageMode;
+  if (latestSnapshot) render(latestSnapshot);
+}
+
+function setLanguage(mode) {
+  languageMode = ["auto", "ru", "en"].includes(mode) ? mode : "auto";
+  try { localStorage.setItem("im-afk-language", languageMode); } catch (_) {}
+  applyTranslations();
+}
+
+try {
+  const savedLanguage = localStorage.getItem("im-afk-language");
+  if (savedLanguage) languageMode = savedLanguage;
+} catch (_) {}
 let latestSnapshot = null;
 let toastTimeout = null;
 
