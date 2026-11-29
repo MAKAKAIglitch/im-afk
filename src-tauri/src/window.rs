@@ -1,0 +1,173 @@
+use serde::Serialize;
+use std::{path::Path, thread, time::Duration};
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, HWND, LPARAM},
+    System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowTextW,
+        GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, ShowWindow, GW_OWNER,
+        SW_RESTORE,
+    },
+};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WindowInfo {
+    pub window_id: u64,
+    pub title: String,
+    pub process_name: String,
+    pub executable_path: String,
+}
+
+struct WindowCollector {
+    windows: Vec<WindowInfo>,
+}
+
+pub fn list_open_windows() -> Vec<WindowInfo> {
+    let mut collector = WindowCollector { windows: Vec::new() };
+    unsafe {
+        EnumWindows(Some(collect_window), &mut collector as *mut _ as LPARAM);
+    }
+    collector.windows.sort_by(|left, right| {
+        left.process_name
+            .to_lowercase()
+            .cmp(&right.process_name.to_lowercase())
+            .then_with(|| left.title.to_lowercase().cmp(&right.title.to_lowercase()))
+    });
+    collector.windows
+}
+
+unsafe extern "system" fn collect_window(hwnd: HWND, parameter: LPARAM) -> i32 {
+    let collector = unsafe { &mut *(parameter as *mut WindowCollector) };
+    if unsafe { IsWindowVisible(hwnd) } == 0 || !unsafe { GetWindow(hwnd, GW_OWNER) }.is_null() {
+        return 1;
+    }
+
+    let title_length = unsafe { GetWindowTextLengthW(hwnd) };
+    if title_length <= 0 {
+        return 1;
+    }
+    let mut title_buffer = vec![0u16; (title_length as usize + 1).min(2048)];
+    let copied = unsafe { GetWindowTextW(hwnd, title_buffer.as_mut_ptr(), title_buffer.len() as i32) };
+    if copied <= 0 {
+        return 1;
+    }
+    let title = String::from_utf16_lossy(&title_buffer[..copied as usize])
+        .trim()
+        .to_string();
+    if title.is_empty() {
+        return 1;
+    }
+
+    let mut process_id = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
+    if process_id == 0 {
+        return 1;
+    }
+    let Some(executable_path) = process_image_path(process_id) else {
+        return 1;
+    };
+    let process_name = Path::new(&executable_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("Unknown process")
+        .to_string();
+
+    collector.windows.push(WindowInfo {
+        window_id: hwnd as usize as u64,
+        title,
+        process_name,
+        executable_path,
+    });
+    1
+}
+
+fn process_image_path(process_id: u32) -> Option<String> {
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id);
+        if process.is_null() {
+            return None;
+        }
+
+        let mut buffer = vec![0u16; 32_768];
+        let mut length = buffer.len() as u32;
+        let success = QueryFullProcessImageNameW(process, 0, buffer.as_mut_ptr(), &mut length);
+        CloseHandle(process);
+        if success == 0 || length == 0 {
+            return None;
+        }
+        Some(String::from_utf16_lossy(&buffer[..length as usize]))
+    }
+}
+
+fn same_process(hwnd: HWND, target_exe_path: &str) -> bool {
+    let mut process_id = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut process_id) };
+    process_id != 0
+        && process_image_path(process_id)
+            .is_some_and(|path| path.eq_ignore_ascii_case(target_exe_path))
+}
+
+fn find_target_window(target_exe_path: &str, target_title: Option<&str>) -> Option<HWND> {
+    let windows = list_open_windows();
+    if let Some(title) = target_title {
+        if let Some(window) = windows.iter().find(|window| {
+            window.executable_path.eq_ignore_ascii_case(target_exe_path)
+                && window.title == title
+        }) {
+            return Some(window.window_id as usize as HWND);
+        }
+    }
+    windows
+        .iter()
+        .find(|window| window.executable_path.eq_ignore_ascii_case(target_exe_path))
+        .map(|window| window.window_id as usize as HWND)
+}
+
+fn foreground_matches(target_exe_path: &str) -> bool {
+    let foreground = unsafe { GetForegroundWindow() };
+    !foreground.is_null() && same_process(foreground, target_exe_path)
+}
+
+/// Returns an error when the selected target is missing or Windows cannot focus it.
+pub fn enforce_playback_focus(
+    mode: &str,
+    target_exe_path: Option<&str>,
+    target_title: Option<&str>,
+) -> Result<(), String> {
+    if mode == "disabled" {
+        return Ok(());
+    }
+
+    let target_exe_path = target_exe_path
+        .filter(|path| !path.trim().is_empty())
+        .ok_or_else(|| "Choose a target window before enabling window focus control.".to_string())?;
+
+    if foreground_matches(target_exe_path) {
+        return Ok(());
+    }
+
+    if mode == "stop" {
+        return Err("Playback stopped because the selected window lost focus.".to_string());
+    }
+
+    if mode != "keep" {
+        return Err("Unknown window focus mode.".to_string());
+    }
+
+    let target = find_target_window(target_exe_path, target_title)
+        .ok_or_else(|| "The selected target window is no longer available.".to_string())?;
+
+    // Windows may deny foreground activation to background processes. Do not bypass
+    // the operating system's foreground-lock policy; stop instead of sending input elsewhere.
+    unsafe {
+        ShowWindow(target, SW_RESTORE);
+        SetForegroundWindow(target);
+    }
+    thread::sleep(Duration::from_millis(35));
+
+    if foreground_matches(target_exe_path) {
+        Ok(())
+    } else {
+        Err("Windows blocked the focus switch. Playback was stopped for safety.".to_string())
+    }
+}
