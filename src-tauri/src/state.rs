@@ -260,9 +260,9 @@ impl AppState {
         core.settings.speed_percent = speed_percent.clamp(50, 200);
         let settings = core.settings.clone();
         drop(core);
-        let _ = self.write_settings(&settings);
+        self.write_settings(&settings)?;
         self.emit_update();
-        self.snapshot()
+        Ok(self.snapshot())
     }
 
     pub fn start_playback(
