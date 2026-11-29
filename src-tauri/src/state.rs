@@ -249,26 +249,27 @@ impl AppState {
         executable_path: Option<&str>,
         title: Option<&str>,
     ) -> Result<Snapshot, String> {
+        let selected = executable_path.filter(|path| !path.trim().is_empty());
+        let selected_title = title.unwrap_or_default();
+        if let Some(path) = selected {
+            let exists = crate::window::list_open_windows().iter().any(|window| {
+                window.executable_path.eq_ignore_ascii_case(path)
+                    && window.title == selected_title
+            });
+            if !exists {
+                return Err("That window is no longer available. Refresh the window list.".to_string());
+            }
+        }
+
         let settings = {
             let mut core = self.lock();
-            match executable_path.filter(|path| !path.trim().is_empty()) {
-                Some(path) => {
-                    let title = title.unwrap_or_default();
-                    let exists = crate::window::list_open_windows().iter().any(|window| {
-                        window.executable_path.eq_ignore_ascii_case(path)
-                            && window.title == title
-                    });
-                    if !exists {
-                        return Err("That window is no longer available. Refresh the window list.".to_string());
-                    }
-                    core.settings.target_window_exe_path = Some(path.to_string());
-                    core.settings.target_window_title = Some(title.to_string());
-                }
-                None => {
-                    core.settings.target_window_exe_path = None;
-                    core.settings.target_window_title = None;
-                    core.settings.window_focus_mode = "disabled".to_string();
-                }
+            if let Some(path) = selected {
+                core.settings.target_window_exe_path = Some(path.to_string());
+                core.settings.target_window_title = Some(selected_title.to_string());
+            } else {
+                core.settings.target_window_exe_path = None;
+                core.settings.target_window_title = None;
+                core.settings.window_focus_mode = "disabled".to_string();
             }
             core.settings.clone()
         };
