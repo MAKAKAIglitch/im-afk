@@ -9,7 +9,7 @@ if errorlevel 1 (
 )
 
 echo [im-afk] Building release executable...
-cargo build --manifest-path "src-tauri\Cargo.toml" --release
+cargo build --manifest-path "src-tauri\Cargo.toml" --release --features custom-protocol
 if errorlevel 1 (
   echo [im-afk] Build failed.
   exit /b 1
