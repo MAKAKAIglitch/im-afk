@@ -10,6 +10,7 @@ const translations = {
     language: "Language", system: "System", macroEngine: "Macro Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
     minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", closeWindow: "Close window",
     waitForInputRelease: "Playback has not finished releasing its held inputs yet. Try closing again.",
+    closeWaiting: "Closing is waiting for playback to release held inputs. Try closing again.",
     noActions: "No actions yet", recordingTime: "Recording time", currentMacroDuration: "Current macro duration",
     quickControls: "Quick controls", hotkeysHint: "Global hotkeys work even while im-afk is minimized", idle: "Idle",
     recordToggle: "Start / stop recording", captureHint: "Capture keyboard and mouse actions", record: "Record",
@@ -65,6 +66,7 @@ const translations = {
     language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
     minimizeWindow: "Свернуть", maximizeWindow: "Развернуть / восстановить", closeWindow: "Закрыть окно",
     waitForInputRelease: "Воспроизведение ещё отпускает зажатые клавиши. Попробуй закрыть окно ещё раз.",
+    closeWaiting: "Ожидаю освобождения зажатых клавиш. Попробуй закрыть окно ещё раз.",
     noActions: "Пока нет действий", recordingTime: "Время записи", currentMacroDuration: "Длительность текущего макроса",
     quickControls: "Быстрое управление", hotkeysHint: "Глобальные клавиши работают, даже когда im-afk свёрнут", idle: "Ожидание",
     recordToggle: "Начать / остановить запись", captureHint: "Запись действий клавиатуры и мыши", record: "Запись",
@@ -205,7 +207,8 @@ function translateMessage(message) {
     "That window is no longer available. Refresh the window list.": "windowRefreshError",
     "Stop playback before changing window focus settings.": "stopBeforeFocusChange",
     "Stop playback before changing the target window.": "stopBeforeTargetChange",
-    "Playback has not finished releasing its held inputs yet. Try closing again.": "waitForInputRelease"
+    "Playback has not finished releasing its held inputs yet. Try closing again.": "waitForInputRelease",
+    "Close is waiting for playback to release held inputs. Try closing again.": "closeWaiting"
   };
   if (exact[message]) return t(exact[message]);
   const prefixes = [
