@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-  background: #171923;
+  background: transparent;
   color: #f4f4f8;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -19,22 +19,40 @@
   --yellow: #fbbf24;
 }
 * { box-sizing: border-box; }
-html { min-width: 760px; min-height: 100%; background: var(--bg); }
+html { min-width: 760px; min-height: 100%; background: transparent; }
 body {
   margin: 0;
   min-width: 760px;
   min-height: 100vh;
   background:
     radial-gradient(ellipse at 82% -15%, rgba(139,92,246,.13), transparent 34rem),
-    var(--bg);
+    rgba(23,25,35,.25);
 }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .42; }
-.app-shell { width: min(100% - 64px, 920px); margin: 0 auto; padding: 34px 0 24px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
-
-.topbar-actions { display: flex; align-items: center; gap: 12px; }
+.app-shell { width: min(100% - 64px, 920px); margin: 0 auto; padding: 18px 0 24px; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: 66px; margin-bottom: 24px; padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.09); border-radius: 16px;
+  background: rgba(23,25,35,.25);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: 0 10px 34px rgba(0,0,0,.16);
+  user-select: none;
+}
+.topbar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.window-controls { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.window-control {
+  display: grid; place-items: center; width: 30px; height: 28px; min-width: 30px;
+  padding: 0; border: 1px solid transparent; border-radius: 7px;
+  background: rgba(255,255,255,.035); color: #c8c6d4;
+  font-size: 15px; line-height: 1; transition: background .15s, color .15s;
+}
+.window-control:hover { background: rgba(255,255,255,.10); color: #fff; }
+.window-control:focus-visible { outline: 2px solid rgba(167,139,250,.8); outline-offset: 1px; }
+.window-control-close:hover { background: rgba(239,68,68,.82); color: white; }
 .language-control { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .language-control select {
   min-height: 32px; border: 1px solid var(--line); border-radius: 999px;
