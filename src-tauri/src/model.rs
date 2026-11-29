@@ -90,6 +90,9 @@ pub struct Settings {
     pub speed_percent: u32,
     pub repeat_forever: bool,
     pub repeat_count: u32,
+    pub window_focus_mode: String,
+    pub target_window_exe_path: Option<String>,
+    pub target_window_title: Option<String>,
 }
 
 impl Default for Settings {
@@ -100,6 +103,9 @@ impl Default for Settings {
             speed_percent: 100,
             repeat_forever: true,
             repeat_count: 1,
+            window_focus_mode: "disabled".to_string(),
+            target_window_exe_path: None,
+            target_window_title: None,
         }
     }
 }
