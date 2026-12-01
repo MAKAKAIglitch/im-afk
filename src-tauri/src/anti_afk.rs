@@ -52,7 +52,15 @@ struct AntiAfkProfile {
     config: AntiAfkConfig,
 }
 
-#[derive(Debug, Clone, Serialize)]\npub struct AntiAfkSnapshot {\n    pub running: bool,\n    pub config: AntiAfkConfig,\n}\n\npub static ANTI_AFK_STATE: std::sync::OnceLock<Arc<AntiAfkController>> = std::sync::OnceLock::new();\n\npub struct AntiAfkController {
+#[derive(Debug, Clone, Serialize)]
+pub struct AntiAfkSnapshot {
+    pub running: bool,
+    pub config: AntiAfkConfig,
+}
+
+pub static ANTI_AFK_STATE: std::sync::OnceLock<Arc<AntiAfkController>> = std::sync::OnceLock::new();
+
+pub struct AntiAfkController {
     config: Mutex<AntiAfkConfig>,
     config_path: PathBuf,
     profile_dir: PathBuf,
