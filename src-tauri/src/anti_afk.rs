@@ -93,6 +93,13 @@ impl AntiAfkController {
         self.running.load(Ordering::SeqCst)
     }
 
+    pub fn snapshot(&self) -> AntiAfkSnapshot {
+        AntiAfkSnapshot {
+            running: self.is_running(),
+            config: self.config(),
+        }
+    }
+
     pub fn update_config(&self, config: AntiAfkConfig) -> Result<AntiAfkConfig, String> {
         if self.is_running() {
             return Err("Stop Anti-AFK before changing its settings.".into());
