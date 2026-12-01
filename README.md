@@ -5,7 +5,9 @@ Rust-powered input engine with a compact dark interface.
 
 > Status: early development (0.1.0). The first implementation is being assembled; Windows build verification is still required.
 
-- Local profiles that save playback settings and the current macro together.
+- Two separate modes: **Macros** and **Anti-AFK**.
+- Macro profiles save playback settings and the current macro together.
+- Independent Anti-AFK profiles save movement keys, timing, and mouse settings.
 - Load, overwrite, and delete profiles without cloud sync.
 - Russian and English interface with automatic system-language detection and a manual override.
 - Target-window selection with optional stop-on-focus-loss or automatic focus restoration during playback.
@@ -17,7 +19,7 @@ Rust-powered input engine with a compact dark interface.
 
 im-afk records real keyboard and mouse actions, preserves the time between them, and replays the sequence. It is designed for transparent, user-started automation: recording is visible in the app and controlled by global hotkeys.
 
-### Planned v0.1 features
+### Features
 
 - Record keyboard key-down / key-up events, including held keys and combinations.
 - Record mouse movement, buttons, and vertical / horizontal wheel events.
@@ -26,6 +28,10 @@ im-afk records real keyboard and mouse actions, preserves the time between them,
 - Global controls: F7 record, F8 playback, F9 emergency stop.
 - Optional automatic stop on physical user keyboard or mouse input, enabled by default and configurable in Playback settings; held synthetic inputs are released before control is returned. The setting is saved between launches.
 - Save and load macro files locally as JSON.
+- Anti-AFK mode can randomly or sequentially press selected W/A/S/D keys with configurable randomized intervals and press durations.
+- Optional mouse movement with configurable interval and maximum relative distance.
+- Anti-AFK profiles are stored separately from macro profiles; F9 stops both automation modes.
+- Macro playback and Anti-AFK cannot run simultaneously.
 - Keep the interface responsive while the native Rust engine works in the background.
 
 ## Stack
@@ -56,7 +62,7 @@ Run `run.bat` to launch the existing release executable. If it has not been buil
 
 The installer build requires Microsoft C++ Build Tools (MSVC), the Windows SDK, WebView2 Runtime, and NSIS.
 
-The repository's Windows Actions workflow is manual-only (`workflow_dispatch`). Normal commits to `main` do not start cloud builds.
+The repository's Windows Actions workflow supports manual runs and a narrow one-file build trigger. Ordinary source commits to `main` do not start cloud builds.
 
 ## Hotkeys
 
@@ -71,9 +77,10 @@ The hotkeys are global while im-afk is running. If another application has alrea
 ## Data and privacy
 
 - Macro files are stored locally in the application's Windows app-data directory, under macros.
+- Macro profiles are stored under profiles; Anti-AFK settings and profiles use separate anti-AFK files and folders.
 - No account, telemetry, cloud sync, or network connection is required by the app.
 - A recording can contain any text typed while recording. Stop recording before entering passwords or other sensitive information.
-- Playback sends keyboard and mouse input to the currently focused Windows application.
+- Macro playback and Anti-AFK send keyboard and mouse input to the currently focused Windows application. Mouse movement in Anti-AFK moves the real cursor by the configured relative distance.
 
 ## License
 
