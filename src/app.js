@@ -60,7 +60,18 @@ const translations = {
     emergencyRequested: "Emergency stop requested. Held inputs are being released.",
     recordingCleared: "Current recording cleared.",
     savedMacro: "Saved macro: {name}", loadedMacro: "Loaded macro: {name}", deletedMacro: "Deleted macro: {name}",
-    moveTo: "Move to {coordinates}"
+    moveTo: "Move to {coordinates}",
+    macrosTab: "Macros", antiAfkTab: "Anti-AFK", antiAfkTitle: "Anti-AFK mode",
+    antiAfkHint: "Generate configurable keyboard and mouse activity",
+    antiAfkLocal: "Actions are sent locally to the currently focused application.",
+    movementKeys: "Movement keys", keyOrder: "Key selection", randomOrder: "Random order",
+    sequentialOrder: "W → A → S → D", keyIntervalRange: "Interval between key presses (seconds)",
+    keyHoldRange: "Key press duration (milliseconds)", mouseMovement: "Enable mouse movement",
+    mouseInterval: "Mouse movement interval (seconds)", mouseDistance: "Maximum movement distance (pixels)",
+    startAntiAfk: "Start Anti-AFK", stopAntiAfk: "Stop Anti-AFK", antiAfkProfiles: "Anti-AFK profiles",
+    antiAfkProfilesHint: "Save these settings separately from macro profiles",
+    antiAfkProfileName: "Anti-AFK profile name", antiAfkRunning: "Active", antiAfkStopped: "Stopped",
+    antiAfkSettingsSaved: "Anti-AFK settings saved.", antiAfkNoInputs: "Enable at least one key or mouse movement."
   },
   ru: {
     language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
@@ -116,7 +127,18 @@ const translations = {
     emergencyRequested: "Запрошена экстренная остановка. Зажатые клавиши отпускаются.",
     recordingCleared: "Текущая запись очищена.",
     savedMacro: "Макрос сохранён: {name}", loadedMacro: "Макрос загружен: {name}", deletedMacro: "Макрос удалён: {name}",
-    moveTo: "Перемещение: {coordinates}"
+    moveTo: "Перемещение: {coordinates}",
+    macrosTab: "Макросы", antiAfkTab: "Анти-AFK", antiAfkTitle: "Режим анти-AFK",
+    antiAfkHint: "Автоматические действия клавиатурой и мышью",
+    antiAfkLocal: "Действия отправляются локально в активное окно.",
+    movementKeys: "Клавиши движения", keyOrder: "Выбор клавиш", randomOrder: "Случайный порядок",
+    sequentialOrder: "W → A → S → D", keyIntervalRange: "Интервал между нажатиями (секунды)",
+    keyHoldRange: "Длительность нажатия (миллисекунды)", mouseMovement: "Включить движение мыши",
+    mouseInterval: "Интервал движения мыши (секунды)", mouseDistance: "Максимальное смещение (пиксели)",
+    startAntiAfk: "Запустить анти-AFK", stopAntiAfk: "Остановить анти-AFK", antiAfkProfiles: "Профили анти-AFK",
+    antiAfkProfilesHint: "Эти настройки сохраняются отдельно от профилей макросов",
+    antiAfkProfileName: "Название профиля анти-AFK", antiAfkRunning: "Активен", antiAfkStopped: "Остановлен",
+    antiAfkSettingsSaved: "Настройки анти-AFK сохранены.", antiAfkNoInputs: "Включи хотя бы одну клавишу или движение мыши."
   }
 };
 
@@ -489,6 +511,149 @@ async function refreshProfiles() {
   }
 }
 
+let antiAfkSnapshot = null;
+
+function collectAntiAfkConfig() {
+  const keys = ["W", "A", "S", "D"].filter((key) => $("antiKey" + key).checked);
+  const number = (id, fallback) => {
+    const value = Number($(id).value);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  return {
+    keys,
+    random_order: $("antiRandomOrder").value === "random",
+    min_interval_ms: Math.round(number("antiMinInterval", 8) * 1000),
+    max_interval_ms: Math.round(number("antiMaxInterval", 18) * 1000),
+    min_press_ms: Math.round(number("antiMinPress", 120)),
+    max_press_ms: Math.round(number("antiMaxPress", 450)),
+    mouse_enabled: $("antiMouseEnabled").checked,
+    mouse_interval_ms: Math.round(number("antiMouseInterval", 12) * 1000),
+    mouse_distance_px: Math.round(number("antiMouseDistance", 18))
+  };
+}
+
+function applyAntiAfkSnapshot(snapshot) {
+  if (!snapshot) return;
+  antiAfkSnapshot = snapshot;
+  const config = snapshot.config || {};
+  const running = !!snapshot.running;
+  $("antiAfkStatus").textContent = running ? t("antiAfkRunning") : t("antiAfkStopped");
+  $("antiAfkStatus").classList.toggle("playing", running);
+  $("startAntiAfkButton").disabled = running;
+  $("stopAntiAfkButton").disabled = !running;
+  $("antiAfkMessage").textContent = running ? t("antiAfkRunning") : t("antiAfkStopped");
+
+  ["W", "A", "S", "D"].forEach((key) => {
+    $("antiKey" + key).checked = (config.keys || []).includes(key);
+    $("antiKey" + key).disabled = running;
+  });
+  $("antiRandomOrder").value = config.random_order === false ? "sequence" : "random";
+  $("antiRandomOrder").disabled = running;
+  $("antiMinInterval").value = String((config.min_interval_ms || 8000) / 1000);
+  $("antiMaxInterval").value = String((config.max_interval_ms || 18000) / 1000);
+  $("antiMinPress").value = String(config.min_press_ms || 120);
+  $("antiMaxPress").value = String(config.max_press_ms || 450);
+  ["antiMinInterval", "antiMaxInterval", "antiMinPress", "antiMaxPress"].forEach((id) => { $(id).disabled = running; });
+  $("antiMouseEnabled").checked = !!config.mouse_enabled;
+  $("antiMouseEnabled").disabled = running;
+  $("antiMouseInterval").value = String((config.mouse_interval_ms || 12000) / 1000);
+  $("antiMouseDistance").value = String(config.mouse_distance_px || 18);
+  $("antiMouseInterval").disabled = running;
+  $("antiMouseDistance").disabled = running;
+  $("antiMouseSettings").classList.toggle("settings-disabled", running || !config.mouse_enabled);
+}
+
+async function refreshAntiAfk() {
+  if (!invoke) return;
+  try {
+    applyAntiAfkSnapshot(await invoke("get_anti_afk_state"));
+  } catch (error) {
+    setStatus(String(error));
+  }
+}
+
+async function persistAntiAfkConfig() {
+  const snapshot = await invoke("update_anti_afk_config", { config: collectAntiAfkConfig() });
+  applyAntiAfkSnapshot(snapshot);
+  return snapshot;
+}
+
+async function refreshAntiAfkProfiles() {
+  if (!invoke) return;
+  try {
+    const names = await invoke("list_anti_afk_profiles");
+    const list = $("antiAfkProfilesList");
+    list.replaceChildren();
+    names.forEach((name) => {
+      const item = document.createElement("span");
+      item.className = "saved-item";
+      const label = document.createElement("span");
+      label.textContent = name;
+      const load = document.createElement("button");
+      load.type = "button";
+      load.textContent = t("load");
+      load.addEventListener("click", async () => {
+        try {
+          applyAntiAfkSnapshot(await invoke("load_anti_afk_profile", { name }));
+          notify(t("loadedProfile", { name }));
+        } catch (error) { notify(String(error)); }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = t("deleteProfile");
+      remove.addEventListener("click", async () => {
+        try {
+          await invoke("delete_anti_afk_profile", { name });
+          await refreshAntiAfkProfiles();
+        } catch (error) { notify(String(error)); }
+      });
+      item.append(label, load, remove);
+      list.append(item);
+    });
+  } catch (error) {
+    setStatus(String(error));
+  }
+}
+
+async function startAntiAfk() {
+  if (!invoke) return;
+  try {
+    await persistAntiAfkConfig();
+    applyAntiAfkSnapshot(await invoke("start_anti_afk"));
+    notify(t("antiAfkRunning"));
+  } catch (error) {
+    notify(String(error));
+    setStatus(String(error));
+  }
+}
+
+async function stopAntiAfk() {
+  if (!invoke) return;
+  try {
+    applyAntiAfkSnapshot(await invoke("stop_anti_afk"));
+    await refreshAntiAfk();
+  } catch (error) {
+    notify(String(error));
+  }
+}
+
+function switchMode(mode) {
+  const anti = mode === "anti-afk";
+  $("macroMode").hidden = anti;
+  $("antiAfkMode").hidden = !anti;
+  $("macroMode").classList.toggle("active", !anti);
+  $("antiAfkMode").classList.toggle("active", anti);
+  $("macroTab").classList.toggle("active", !anti);
+  $("antiAfkTab").classList.toggle("active", anti);
+  $("macroTab").setAttribute("aria-selected", String(!anti));
+  $("antiAfkTab").setAttribute("aria-selected", String(anti));
+  if (anti) {
+    refreshAntiAfk();
+    refreshAntiAfkProfiles();
+  }
+}
+
 async function runWindowCommand(command) {
   if (!invoke) return;
   try {
@@ -510,6 +675,24 @@ $("titlebar").addEventListener("mousedown", (event) => {
 $("titlebar").addEventListener("dblclick", (event) => {
   if (event.target.closest("button, select, input, label, .status-pill")) return;
   runWindowCommand("toggle_maximize_main_window");
+});
+
+$("macroTab").addEventListener("click", () => switchMode("macro"));
+$("antiAfkTab").addEventListener("click", () => switchMode("anti-afk"));
+$("startAntiAfkButton").addEventListener("click", startAntiAfk);
+$("stopAntiAfkButton").addEventListener("click", stopAntiAfk);
+$("antiMouseEnabled").addEventListener("change", () => {
+  $("antiMouseSettings").classList.toggle("settings-disabled", !$("antiMouseEnabled").checked);
+});
+$("saveAntiAfkProfileButton").addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    await persistAntiAfkConfig();
+    const name = $("antiAfkProfileName").value.trim();
+    await invoke("save_anti_afk_profile", { name });
+    await refreshAntiAfkProfiles();
+    notify(t("savedProfile", { name }));
+  } catch (error) { notify(String(error)); }
 });
 
 $("recordButton").addEventListener("click", () => runCommand("toggle_recording"));
