@@ -1,8 +1,12 @@
 name: Windows build
 
-# Manual only: ordinary commits do not start GitHub Actions or consume runner minutes.
+# Manual builds plus a narrowly scoped one-off trigger file.
+# Ordinary source commits do not start GitHub Actions.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-now.trigger"
 
 permissions:
   contents: read
