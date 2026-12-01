@@ -35,6 +35,12 @@
     </div>
     </header>
 
+    <nav class="mode-tabs" aria-label="Application modes">
+      <button class="mode-tab active" id="macroTab" type="button" aria-selected="true" data-mode="macro" data-i18n="macrosTab">Macros</button>
+      <button class="mode-tab" id="antiAfkTab" type="button" aria-selected="false" data-mode="anti-afk" data-i18n="antiAfkTab">Anti-AFK</button>
+    </nav>
+
+    <div class="mode-content active" id="macroMode">
     <section class="stats-grid" aria-label="Recording statistics">
       <article class="panel stat-card">
         <div class="stat-heading">
@@ -209,6 +215,95 @@
       </div>
       <div class="saved-list" id="profilesList"></div>
     </section>
+
+    </div>
+
+    <div class="mode-content" id="antiAfkMode" hidden>
+      <section class="panel controls-panel anti-afk-panel">
+        <div class="section-heading">
+          <div>
+            <h2 data-i18n="antiAfkTitle">Anti-AFK</h2>
+            <p data-i18n="antiAfkHint">Generate configurable keyboard and mouse activity</p>
+          </div>
+          <span class="state-label" id="antiAfkStatus" data-i18n="idle">Idle</span>
+        </div>
+
+        <div class="anti-afk-description" data-i18n="antiAfkLocal">Actions are generated locally and sent to the currently focused application.</div>
+
+        <div class="anti-afk-group">
+          <h3 data-i18n="movementKeys">Movement keys</h3>
+          <div class="key-options">
+            <label class="setting-check"><input id="antiKeyW" type="checkbox" checked><span class="checkmark"></span><span>W</span></label>
+            <label class="setting-check"><input id="antiKeyA" type="checkbox" checked><span class="checkmark"></span><span>A</span></label>
+            <label class="setting-check"><input id="antiKeyS" type="checkbox" checked><span class="checkmark"></span><span>S</span></label>
+            <label class="setting-check"><input id="antiKeyD" type="checkbox" checked><span class="checkmark"></span><span>D</span></label>
+          </div>
+          <div class="settings-grid anti-settings-grid">
+            <label class="setting-control">
+              <span data-i18n="keyOrder">Key selection</span>
+              <select id="antiRandomOrder">
+                <option value="random" data-i18n="randomOrder">Random order</option>
+                <option value="sequence" data-i18n="sequentialOrder">W → A → S → D</option>
+              </select>
+            </label>
+            <label class="setting-control">
+              <span data-i18n="keyIntervalRange">Interval between key presses (seconds)</span>
+              <div class="range-pair">
+                <input id="antiMinInterval" type="number" min="0.25" max="3600" step="0.5" value="8" aria-label="Minimum interval">
+                <span>—</span>
+                <input id="antiMaxInterval" type="number" min="0.25" max="3600" step="0.5" value="18" aria-label="Maximum interval">
+              </div>
+            </label>
+            <label class="setting-control">
+              <span data-i18n="keyHoldRange">Key press duration (milliseconds)</span>
+              <div class="range-pair">
+                <input id="antiMinPress" type="number" min="30" max="5000" step="10" value="120" aria-label="Minimum key duration">
+                <span>—</span>
+                <input id="antiMaxPress" type="number" min="30" max="5000" step="10" value="450" aria-label="Maximum key duration">
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="anti-afk-group">
+          <label class="setting-check anti-mouse-toggle">
+            <input id="antiMouseEnabled" type="checkbox">
+            <span class="checkmark"></span>
+            <strong data-i18n="mouseMovement">Enable mouse movement</strong>
+          </label>
+          <div class="settings-grid anti-settings-grid" id="antiMouseSettings">
+            <label class="setting-control">
+              <span data-i18n="mouseInterval">Mouse movement interval (seconds)</span>
+              <input id="antiMouseInterval" type="number" min="0.25" max="3600" step="0.5" value="12">
+            </label>
+            <label class="setting-control">
+              <span data-i18n="mouseDistance">Maximum movement distance (pixels)</span>
+              <input id="antiMouseDistance" type="number" min="1" max="500" step="1" value="18">
+            </label>
+          </div>
+        </div>
+
+        <div class="anti-afk-actions">
+          <button class="button button-primary" id="startAntiAfkButton" type="button" data-i18n="startAntiAfk">Start Anti-AFK</button>
+          <button class="button button-danger" id="stopAntiAfkButton" type="button" disabled data-i18n="stopAntiAfk">Stop Anti-AFK</button>
+          <span class="setting-hint" id="antiAfkMessage" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="panel save-panel">
+        <div class="section-heading">
+          <div>
+            <h2 data-i18n="antiAfkProfiles">Anti-AFK profiles</h2>
+            <p data-i18n="antiAfkProfilesHint">Save movement keys, timing and mouse settings separately from macro profiles</p>
+          </div>
+        </div>
+        <div class="save-row">
+          <input id="antiAfkProfileName" type="text" maxlength="48" value="default-anti-afk" aria-label="Anti-AFK profile name" data-i18n-aria="antiAfkProfileName">
+          <button class="button button-primary" id="saveAntiAfkProfileButton" type="button" data-i18n="saveProfile">Save profile</button>
+        </div>
+        <div class="saved-list" id="antiAfkProfilesList"></div>
+      </section>
+    </div>
 
     <footer class="footer">
       <span>im-afk</span>
