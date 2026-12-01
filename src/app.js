@@ -335,6 +335,10 @@ function render(snapshot) {
     $("statusText").textContent = t("ready");
     mode.textContent = t("idle");
   }
+  if (antiAfkSnapshot && antiAfkSnapshot.running) {
+    pill.className = "status-pill playing";
+    $("statusText").textContent = t("antiAfkRunning");
+  }
 
   $("recordButtonText").textContent = snapshot.is_recording ? t("stopRecording") : t("record");
   $("recordSymbol").textContent = snapshot.is_recording ? "■" : "●";
