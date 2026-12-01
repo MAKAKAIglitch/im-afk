@@ -343,10 +343,11 @@ function render(snapshot) {
   $("recordButtonText").textContent = snapshot.is_recording ? t("stopRecording") : t("record");
   $("recordSymbol").textContent = snapshot.is_recording ? "■" : "●";
   $("playButtonText").textContent = snapshot.is_playing ? t("stopPlayback") : t("play");
-  $("playButton").disabled = !!snapshot.is_recording || (!snapshot.is_playing && !snapshot.action_count);
+  const antiAfkRunning = !!(antiAfkSnapshot && antiAfkSnapshot.running);
+  $("playButton").disabled = antiAfkRunning || !!snapshot.is_recording || (!snapshot.is_playing && !snapshot.action_count);
   $("clearButton").disabled = !!snapshot.is_recording || !!snapshot.is_playing || !snapshot.action_count;
   $("saveButton").disabled = !!snapshot.is_recording || !!snapshot.is_playing || !snapshot.action_count;
-  $("recordButton").disabled = !!snapshot.is_playing;
+  $("recordButton").disabled = antiAfkRunning || !!snapshot.is_playing;
   $("stopButton").disabled = !snapshot.is_playing && !snapshot.is_recording;
 
   if (snapshot.status_message) setStatus(snapshot.status_message);
@@ -547,12 +548,7 @@ function applyAntiAfkSnapshot(snapshot) {
   $("stopAntiAfkButton").disabled = !running;
   $("antiAfkMessage").textContent = running ? t("antiAfkRunning") : t("antiAfkStopped");
   $("saveAntiAfkProfileButton").disabled = running;
-  if (running) {
-    $("statusPill").className = "status-pill playing";
-    $("statusText").textContent = t("antiAfkRunning");
-  } else if (latestSnapshot) {
-    render(latestSnapshot);
-  }
+  if (latestSnapshot) render(latestSnapshot);
 
   ["W", "A", "S", "D"].forEach((key) => {
     $("antiKey" + key).checked = (config.keys || []).includes(key);
