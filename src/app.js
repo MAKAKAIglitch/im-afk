@@ -542,6 +542,13 @@ function applyAntiAfkSnapshot(snapshot) {
   $("startAntiAfkButton").disabled = running;
   $("stopAntiAfkButton").disabled = !running;
   $("antiAfkMessage").textContent = running ? t("antiAfkRunning") : t("antiAfkStopped");
+  $("saveAntiAfkProfileButton").disabled = running;
+  if (running) {
+    $("statusPill").className = "status-pill playing";
+    $("statusText").textContent = t("antiAfkRunning");
+  } else if (latestSnapshot) {
+    render(latestSnapshot);
+  }
 
   ["W", "A", "S", "D"].forEach((key) => {
     $("antiKey" + key).checked = (config.keys || []).includes(key);
