@@ -182,9 +182,13 @@ impl AntiAfkController {
 }
 
 fn validate_config(mut config: AntiAfkConfig) -> Result<AntiAfkConfig, String> {
-    config.keys.retain(|key| matches!(key.as_str(), "W" | "A" | "S" | "D"));
-    config.keys.sort();
-    config.keys.dedup();
+    let mut unique_keys = Vec::new();
+    for key in config.keys {
+        if matches!(key.as_str(), "W" | "A" | "S" | "D") && !unique_keys.contains(&key) {
+            unique_keys.push(key);
+        }
+    }
+    config.keys = unique_keys;
     if config.min_interval_ms == 0 || config.min_press_ms == 0 {
         return Err("Time intervals and key press duration must be greater than zero.".into());
     }
@@ -335,7 +339,7 @@ mod tests {
         config.min_press_ms = 10;
         config.max_press_ms = 20;
         let validated = validate_config(config).unwrap();
-        assert_eq!(validated.keys, vec!["A", "W"]);
+        assert_eq!(validated.keys, vec!["W", "A"]);
         assert_eq!(validated.min_interval_ms, 250);
         assert!(validated.max_interval_ms >= validated.min_interval_ms);
         assert_eq!(validated.min_press_ms, 30);
