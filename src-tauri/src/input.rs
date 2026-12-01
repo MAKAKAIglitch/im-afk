@@ -92,7 +92,15 @@ fn run_message_loop() {
                     let _ = state.toggle_recording();
                 }
                 HOTKEY_PLAY => {
-                    let _ = state.toggle_playback();
+                    let anti_afk_running = crate::anti_afk::ANTI_AFK_STATE
+                        .get()
+                        .map(|controller| controller.is_running())
+                        .unwrap_or(false);
+                    if anti_afk_running {
+                        state.set_status("Stop Anti-AFK before starting macro playback.");
+                    } else {
+                        let _ = state.toggle_playback();
+                    }
                 }
                 HOTKEY_STOP => {
                     if let Some(anti_afk) = crate::anti_afk::ANTI_AFK_STATE.get() {
