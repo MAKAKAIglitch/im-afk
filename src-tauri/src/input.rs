@@ -95,6 +95,9 @@ fn run_message_loop() {
                     let _ = state.toggle_playback();
                 }
                 HOTKEY_STOP => {
+                    if let Some(anti_afk) = crate::anti_afk::ANTI_AFK_STATE.get() {
+                        anti_afk.stop();
+                    }
                     let _ = state.emergency_stop();
                 }
                 _ => {}
