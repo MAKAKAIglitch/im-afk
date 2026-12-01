@@ -73,7 +73,9 @@ impl AntiAfkController {
         let profile_dir = data_dir.join("anti-afk-profiles");
         fs::create_dir_all(&profile_dir)?;
         let config_path = data_dir.join("anti-afk-settings.json");
-        let config = read_config(&config_path).unwrap_or_default();
+        let config = read_config(&config_path)
+            .and_then(|value| validate_config(value).ok())
+            .unwrap_or_default();
         Ok(Self {
             config: Mutex::new(config),
             config_path,
