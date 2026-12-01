@@ -1,1 +1,1 @@
-One-time Windows installer build trigger. Edit this file to request another build; ordinary source commits do not trigger the workflow.
+One-time Windows installer build trigger. This update requests a fresh Windows x64 build including the separate Anti-AFK mode and its profile storage. Ordinary source commits do not trigger this workflow.
