@@ -237,8 +237,14 @@ fn run_loop(config: AntiAfkConfig, stop: Arc<AtomicBool>, running: Arc<AtomicBoo
 
         if config.mouse_enabled && Instant::now() >= next_mouse_at && !stop.load(Ordering::SeqCst) {
             let distance = config.mouse_distance_px as i32;
-            let dx = random_range(&mut rng, 0, (distance * 2) as u32) as i32 - distance;
-            let dy = random_range(&mut rng, 0, (distance * 2) as u32) as i32 - distance;
+            let mut dx = random_range(&mut rng, 0, (distance * 2) as u32) as i32 - distance;
+            let mut dy = random_range(&mut rng, 0, (distance * 2) as u32) as i32 - distance;
+            let length = ((dx * dx + dy * dy) as f64).sqrt();
+            if length > distance as f64 {
+                let scale = distance as f64 / length;
+                dx = (dx as f64 * scale).round() as i32;
+                dy = (dy as f64 * scale).round() as i32;
+            }
             send_mouse_move(dx, dy);
             next_mouse_at = Instant::now() + Duration::from_millis(config.mouse_interval_ms as u64);
         }
