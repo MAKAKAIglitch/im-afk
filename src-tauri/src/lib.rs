@@ -29,7 +29,13 @@ fn get_snapshot(state: State<'_, Arc<AppState>>) -> Snapshot {
 }
 
 #[tauri::command]
-fn toggle_recording(state: State<'_, Arc<AppState>>) -> Result<Snapshot, String> {
+fn toggle_recording(
+    state: State<'_, Arc<AppState>>,
+    anti_afk: State<'_, Arc<AntiAfkController>>,
+) -> Result<Snapshot, String> {
+    if anti_afk.is_running() {
+        return Err("Stop Anti-AFK before starting macro recording.".into());
+    }
     state.toggle_recording()
 }
 
