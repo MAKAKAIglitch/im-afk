@@ -7,7 +7,7 @@ const invoke = window.__TAURI__ && window.__TAURI__.core
 const $ = (id) => document.getElementById(id);
 const translations = {
   en: {
-    language: "Language", system: "System", macroEngine: "Macro Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
+    language: "Language", system: "System", macroEngine: "Automation Engine · v0.1.0", ready: "Ready", recordedActions: "Recorded actions",
     windowControls: "Window controls", minimizeWindow: "Minimize", maximizeWindow: "Maximize / restore", closeWindow: "Close window",
     waitForInputRelease: "Playback has not finished releasing its held inputs yet. Try closing again.",
     closeWaiting: "Closing is waiting for playback to release held inputs. Try closing again.",
@@ -74,7 +74,7 @@ const translations = {
     antiAfkSettingsSaved: "Anti-AFK settings saved.", antiAfkNoInputs: "Enable at least one key or mouse movement."
   },
   ru: {
-    language: "Язык", system: "Системный", macroEngine: "Движок макросов · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
+    language: "Язык", system: "Системный", macroEngine: "Движок автоматизации · v0.1.0", ready: "Готово", recordedActions: "Записанные действия",
     windowControls: "Управление окном", minimizeWindow: "Свернуть", maximizeWindow: "Развернуть / восстановить", closeWindow: "Закрыть окно",
     waitForInputRelease: "Воспроизведение ещё отпускает зажатые клавиши. Попробуй закрыть окно ещё раз.",
     closeWaiting: "Ожидаю освобождения зажатых клавиш. Попробуй закрыть окно ещё раз.",
