@@ -36,10 +36,14 @@ fn toggle_recording(state: State<'_, Arc<AppState>>) -> Result<Snapshot, String>
 #[tauri::command(rename_all = "camelCase")]
 fn start_playback(
     state: State<'_, Arc<AppState>>,
+    anti_afk: State<'_, Arc<AntiAfkController>>,
     repeat_forever: bool,
     repeat_count: u32,
     speed_percent: u32,
 ) -> Result<Snapshot, String> {
+    if anti_afk.is_running() {
+        return Err("Stop Anti-AFK before starting macro playback.".into());
+    }
     state.start_playback(repeat_forever, repeat_count, speed_percent)
 }
 
@@ -73,7 +77,14 @@ fn update_anti_afk_config(
 }
 
 #[tauri::command]
-fn start_anti_afk(state: State<'_, Arc<AntiAfkController>>) -> Result<AntiAfkSnapshot, String> {
+fn start_anti_afk(
+    state: State<'_, Arc<AntiAfkController>>,
+    app_state: State<'_, Arc<AppState>>,
+) -> Result<AntiAfkSnapshot, String> {
+    let macro_state = app_state.snapshot();
+    if macro_state.is_recording || macro_state.is_playing {
+        return Err("Stop macro recording or playback before starting Anti-AFK.".into());
+    }
     state.start()?;
     Ok(state.snapshot())
 }
@@ -167,8 +178,8 @@ fn close_main_window(
     while (state.snapshot().is_playing || anti_afk.is_running()) && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    if state.snapshot().is_playing {
-        return Err("Playback has not finished releasing its held inputs yet. Try closing again.".to_string());
+    if state.snapshot().is_playing || anti_afk.is_running() {
+        return Err("Automation is still releasing its held inputs. Try closing again.".to_string());
     }
 
     window.destroy().map_err(|error| error.to_string())
@@ -279,8 +290,8 @@ pub fn run() {
                         while (state.snapshot().is_playing || anti_afk::ANTI_AFK_STATE.get().map(|controller| controller.is_running()).unwrap_or(false)) && Instant::now() < deadline {
                             thread::sleep(Duration::from_millis(5));
                         }
-                        if state.snapshot().is_playing {
-                            state.set_status("Close is waiting for playback to release held inputs. Try closing again.");
+                        if state.snapshot().is_playing || anti_afk::ANTI_AFK_STATE.get().map(|controller| controller.is_running()).unwrap_or(false) {
+                            state.set_status("Close is waiting for automation to release held inputs. Try closing again.");
                             CLOSE_REQUEST_PENDING.store(false, Ordering::SeqCst);
                         } else {
                             let _ = closing_window.destroy();
