@@ -3,12 +3,14 @@
 #[cfg(not(windows))]
 compile_error!("im-afk currently supports Windows only.");
 
+mod anti_afk;
 mod input;
 mod model;
 mod playback;
 mod state;
 mod window;
 
+use anti_afk::{AntiAfkConfig, AntiAfkController, AntiAfkSnapshot};
 use model::Snapshot;
 use state::AppState;
 use std::{
@@ -48,8 +50,68 @@ fn stop_playback(state: State<'_, Arc<AppState>>) -> Snapshot {
 }
 
 #[tauri::command]
-fn emergency_stop(state: State<'_, Arc<AppState>>) -> Result<Snapshot, String> {
+fn emergency_stop(
+    state: State<'_, Arc<AppState>>,
+    anti_afk: State<'_, Arc<AntiAfkController>>,
+) -> Result<Snapshot, String> {
+    anti_afk.stop();
     state.emergency_stop()
+}
+
+#[tauri::command]
+fn get_anti_afk_state(state: State<'_, Arc<AntiAfkController>>) -> AntiAfkSnapshot {
+    state.snapshot()
+}
+
+#[tauri::command]
+fn update_anti_afk_config(
+    state: State<'_, Arc<AntiAfkController>>,
+    config: AntiAfkConfig,
+) -> Result<AntiAfkSnapshot, String> {
+    state.update_config(config)?;
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn start_anti_afk(state: State<'_, Arc<AntiAfkController>>) -> Result<AntiAfkSnapshot, String> {
+    state.start()?;
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn stop_anti_afk(state: State<'_, Arc<AntiAfkController>>) -> AntiAfkSnapshot {
+    state.stop();
+    state.snapshot()
+}
+
+#[tauri::command]
+fn list_anti_afk_profiles(state: State<'_, Arc<AntiAfkController>>) -> Result<Vec<String>, String> {
+    state.list_profiles()
+}
+
+#[tauri::command]
+fn save_anti_afk_profile(
+    state: State<'_, Arc<AntiAfkController>>,
+    name: String,
+) -> Result<Vec<String>, String> {
+    state.save_profile(&name)
+}
+
+#[tauri::command]
+fn load_anti_afk_profile(
+    state: State<'_, Arc<AntiAfkController>>,
+    name: String,
+) -> Result<AntiAfkSnapshot, String> {
+    state.load_profile(&name)?;
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn delete_anti_afk_profile(
+    state: State<'_, Arc<AntiAfkController>>,
+    name: String,
+) -> Result<Vec<String>, String> {
+    state.delete_profile(&name)
 }
 
 #[tauri::command]
@@ -95,12 +157,14 @@ fn start_main_window_dragging(window: tauri::Window) -> Result<(), String> {
 #[tauri::command]
 fn close_main_window(
     state: State<'_, Arc<AppState>>,
+    anti_afk: State<'_, Arc<AntiAfkController>>,
     window: tauri::Window,
 ) -> Result<(), String> {
+    anti_afk.stop();
     state.emergency_stop()?;
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(900);
-    while state.snapshot().is_playing && std::time::Instant::now() < deadline {
+    while (state.snapshot().is_playing || anti_afk.is_running()) && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     if state.snapshot().is_playing {
@@ -182,6 +246,10 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let data_dir: PathBuf = app.path().app_data_dir()?;
+            let anti_afk = Arc::new(AntiAfkController::new(data_dir.clone())?);
+            let _ = anti_afk::ANTI_AFK_STATE.set(Arc::clone(&anti_afk));
+            app.manage(anti_afk);
+
             let state = Arc::new(AppState::new(app.handle().clone(), data_dir)?);
             let _ = state::APP_STATE.set(Arc::clone(&state));
             app.manage(state);
@@ -203,9 +271,12 @@ pub fn run() {
                 if let Some(state) = state::APP_STATE.get().cloned() {
                     let closing_window = window.clone();
                     let _ = state.emergency_stop();
+                    if let Some(anti_afk) = anti_afk::ANTI_AFK_STATE.get() {
+                        anti_afk.stop();
+                    }
                     thread::spawn(move || {
                         let deadline = Instant::now() + Duration::from_millis(900);
-                        while state.snapshot().is_playing && Instant::now() < deadline {
+                        while (state.snapshot().is_playing || anti_afk::ANTI_AFK_STATE.get().map(|controller| controller.is_running()).unwrap_or(false)) && Instant::now() < deadline {
                             thread::sleep(Duration::from_millis(5));
                         }
                         if state.snapshot().is_playing {
@@ -245,7 +316,15 @@ pub fn run() {
             save_profile,
             load_profile,
             delete_profile,
-            list_profiles
+            list_profiles,
+            get_anti_afk_state,
+            update_anti_afk_config,
+            start_anti_afk,
+            stop_anti_afk,
+            list_anti_afk_profiles,
+            save_anti_afk_profile,
+            load_anti_afk_profile,
+            delete_anti_afk_profile
         ])
         .run(tauri::generate_context!())
         .expect("error while running im-afk");
