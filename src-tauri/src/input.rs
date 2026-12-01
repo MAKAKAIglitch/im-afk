@@ -89,7 +89,15 @@ fn run_message_loop() {
         if message.message == WM_HOTKEY {
             match message.wParam as i32 {
                 HOTKEY_RECORD => {
-                    let _ = state.toggle_recording();
+                    let anti_afk_running = crate::anti_afk::ANTI_AFK_STATE
+                        .get()
+                        .map(|controller| controller.is_running())
+                        .unwrap_or(false);
+                    if anti_afk_running {
+                        state.set_status("Stop Anti-AFK before starting macro recording.");
+                    } else {
+                        let _ = state.toggle_recording();
+                    }
                 }
                 HOTKEY_PLAY => {
                     let anti_afk_running = crate::anti_afk::ANTI_AFK_STATE
