@@ -421,4 +421,17 @@ mod tests {
         config.mouse_enabled = false;
         assert!(validate_config(config).is_err());
     }
+
+    #[test]
+    fn background_mode_requires_a_selected_window() {
+        let mut config = AntiAfkConfig::default();
+        config.background_mode = true;
+        assert!(validate_config(config).is_err());
+
+        config.target_executable_path = Some("C:\\Games\\game.exe".into());
+        config.target_title = Some("Game".into());
+        let validated = validate_config(config).unwrap();
+        assert!(validated.background_mode);
+        assert_eq!(validated.target_title.as_deref(), Some("Game"));
+    }
 }
