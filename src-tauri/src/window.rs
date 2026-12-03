@@ -1,12 +1,13 @@
 use serde::Serialize;
 use std::{path::Path, thread, time::Duration};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, HWND},
+    Foundation::{CloseHandle, HWND, RECT},
     System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
     UI::WindowsAndMessaging::{
-        EnumWindows, GetForegroundWindow, GetWindow, GetWindowTextLengthW, GetWindowTextW,
-        GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, ShowWindow, GW_OWNER,
-        SW_RESTORE,
+        EnumWindows, GetClientRect, GetForegroundWindow, GetWindow, GetWindowTextLengthW,
+        GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, PostMessageW,
+        SetForegroundWindow, ShowWindow, GW_OWNER, SW_RESTORE, WM_KEYDOWN, WM_KEYUP,
+        WM_MOUSEMOVE,
     },
 };
 
@@ -108,6 +109,54 @@ fn same_process(hwnd: HWND, target_exe_path: &str) -> bool {
     process_id != 0
         && process_image_path(process_id)
             .is_some_and(|path| path.eq_ignore_ascii_case(target_exe_path))
+}
+
+/// Resolve a selected top-level window again at start time; stored HWND values are never trusted.
+pub fn resolve_background_target(target_exe_path: &str, target_title: Option<&str>) -> Result<isize, String> {
+    let hwnd = find_target_window(target_exe_path, target_title)
+        .ok_or_else(|| "The selected target window is no longer available.".to_string())?;
+    if unsafe { IsWindow(hwnd) } == 0 {
+        return Err("The selected target window is no longer valid.".into());
+    }
+    Ok(hwnd as isize)
+}
+
+/// Send a key message to the selected window without changing foreground focus.
+/// Some applications, especially games using Raw Input/DirectInput, ignore these messages.
+pub fn post_background_key(hwnd_value: isize, virtual_key: u16, key_up: bool) -> Result<(), String> {
+    let hwnd = hwnd_value as HWND;
+    if unsafe { IsWindow(hwnd) } == 0 {
+        return Err("The selected target window was closed.".into());
+    }
+    let message = if key_up { WM_KEYUP } else { WM_KEYDOWN };
+    let lparam = if key_up { 0xC000_0001u32 as isize } else { 1isize };
+    let posted = unsafe { PostMessageW(hwnd, message, virtual_key as usize, lparam) };
+    if posted == 0 {
+        return Err("Windows rejected background keyboard input for the selected window.".into());
+    }
+    Ok(())
+}
+
+/// Post a client-area mouse-move message near the center of the selected window.
+pub fn post_background_mouse_move(hwnd_value: isize, dx: i32, dy: i32) -> Result<(), String> {
+    let hwnd = hwnd_value as HWND;
+    if unsafe { IsWindow(hwnd) } == 0 {
+        return Err("The selected target window was closed.".into());
+    }
+    let mut rect: RECT = unsafe { std::mem::zeroed() };
+    if unsafe { GetClientRect(hwnd, &mut rect) } == 0 {
+        return Err("Could not read the selected window's client area.".into());
+    }
+    let width = (rect.right - rect.left).max(1);
+    let height = (rect.bottom - rect.top).max(1);
+    let x = (width / 2 + dx).clamp(0, width - 1).min(0x7fff) as u32;
+    let y = (height / 2 + dy).clamp(0, height - 1).min(0x7fff) as u32;
+    let packed = ((y & 0xffff) << 16) | (x & 0xffff);
+    let posted = unsafe { PostMessageW(hwnd, WM_MOUSEMOVE, 0, packed as isize) };
+    if posted == 0 {
+        return Err("Windows rejected background mouse input for the selected window.".into());
+    }
+    Ok(())
 }
 
 fn find_target_window(target_exe_path: &str, target_title: Option<&str>) -> Option<HWND> {
