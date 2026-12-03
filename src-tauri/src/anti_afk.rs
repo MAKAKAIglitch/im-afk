@@ -27,6 +27,9 @@ pub struct AntiAfkConfig {
     pub mouse_enabled: bool,
     pub mouse_interval_ms: u32,
     pub mouse_distance_px: u32,
+    pub target_executable_path: Option<String>,
+    pub target_title: Option<String>,
+    pub background_mode: bool,
 }
 
 impl Default for AntiAfkConfig {
@@ -41,6 +44,9 @@ impl Default for AntiAfkConfig {
             mouse_enabled: false,
             mouse_interval_ms: 12_000,
             mouse_distance_px: 18,
+            target_executable_path: None,
+            target_title: None,
+            background_mode: false,
         }
     }
 }
@@ -119,12 +125,27 @@ impl AntiAfkController {
             self.running.store(false, Ordering::SeqCst);
             return Err("Enable at least one movement key or mouse movement.".into());
         }
+        let target_hwnd = if config.background_mode {
+            let Some(executable_path) = config.target_executable_path.as_deref().filter(|value| !value.trim().is_empty()) else {
+                self.running.store(false, Ordering::SeqCst);
+                return Err("Choose a target window before enabling background mode.".into());
+            };
+            match crate::window::resolve_background_target(executable_path, config.target_title.as_deref()) {
+                Ok(hwnd) => Some(hwnd),
+                Err(error) => {
+                    self.running.store(false, Ordering::SeqCst);
+                    return Err(error);
+                }
+            }
+        } else {
+            None
+        };
         self.stop.store(false, Ordering::SeqCst);
         let stop = Arc::clone(&self.stop);
         let running = Arc::clone(&self.running);
         let spawn = thread::Builder::new()
             .name("im-afk-anti-afk".into())
-            .spawn(move || run_loop(config, stop, Arc::clone(&running)));
+            .spawn(move || run_loop(config, target_hwnd, stop, Arc::clone(&running)));
         if let Err(error) = spawn {
             self.running.store(false, Ordering::SeqCst);
             return Err(format!("Could not start Anti-AFK: {error}"));
@@ -205,13 +226,22 @@ fn validate_config(mut config: AntiAfkConfig) -> Result<AntiAfkConfig, String> {
     config.max_press_ms = config.max_press_ms.clamp(config.min_press_ms, 5_000);
     config.mouse_interval_ms = config.mouse_interval_ms.clamp(250, 3_600_000);
     config.mouse_distance_px = config.mouse_distance_px.clamp(1, 500);
+    config.target_executable_path = config.target_executable_path
+        .map(|path| path.trim().to_string())
+        .filter(|path| !path.is_empty());
+    config.target_title = config.target_title
+        .map(|title| title.trim().to_string())
+        .filter(|title| !title.is_empty());
+    if config.background_mode && config.target_executable_path.is_none() {
+        return Err("Choose a target window before enabling background mode.".into());
+    }
     if config.keys.is_empty() && !config.mouse_enabled {
         return Err("Enable at least one movement key or mouse movement.".into());
     }
     Ok(config)
 }
 
-fn run_loop(config: AntiAfkConfig, stop: Arc<AtomicBool>, running: Arc<AtomicBool>) {
+fn run_loop(config: AntiAfkConfig, target_hwnd: Option<isize>, stop: Arc<AtomicBool>, running: Arc<AtomicBool>) {
     let mut rng = seed_rng();
     let mut next_key_at = Instant::now() + Duration::from_millis(random_range(
         &mut rng, config.min_interval_ms, config.max_interval_ms,
@@ -231,12 +261,28 @@ fn run_loop(config: AntiAfkConfig, stop: Arc<AtomicBool>, running: Arc<AtomicBoo
             };
             let vk = key_code(&config.keys[index]);
             let duration = random_range(&mut rng, config.min_press_ms, config.max_press_ms);
-            send_key(vk, false);
+            let key_down_ok = if let Some(hwnd) = target_hwnd {
+                crate::window::post_background_key(hwnd, vk, false).is_ok()
+            } else {
+                send_key(vk, false);
+                true
+            };
+            if !key_down_ok {
+                stop.store(true, Ordering::SeqCst);
+                break;
+            }
             let until = Instant::now() + Duration::from_millis(duration as u64);
             while Instant::now() < until && !stop.load(Ordering::SeqCst) {
                 thread::sleep(Duration::from_millis(5));
             }
-            send_key(vk, true);
+            if let Some(hwnd) = target_hwnd {
+                if crate::window::post_background_key(hwnd, vk, true).is_err() {
+                    stop.store(true, Ordering::SeqCst);
+                    break;
+                }
+            } else {
+                send_key(vk, true);
+            }
             next_key_at = Instant::now() + Duration::from_millis(random_range(
                 &mut rng, config.min_interval_ms, config.max_interval_ms,
             ) as u64);
@@ -252,7 +298,16 @@ fn run_loop(config: AntiAfkConfig, stop: Arc<AtomicBool>, running: Arc<AtomicBoo
                 dx = (dx as f64 * scale).round() as i32;
                 dy = (dy as f64 * scale).round() as i32;
             }
-            send_mouse_move(dx, dy);
+            let mouse_ok = if let Some(hwnd) = target_hwnd {
+                crate::window::post_background_mouse_move(hwnd, dx, dy).is_ok()
+            } else {
+                send_mouse_move(dx, dy);
+                true
+            };
+            if !mouse_ok {
+                stop.store(true, Ordering::SeqCst);
+                break;
+            }
             next_mouse_at = Instant::now() + Duration::from_millis(config.mouse_interval_ms as u64);
         }
 
