@@ -1,1 +1,1 @@
-One-time Windows installer build trigger. Rebuild requested after adding the Anti-AFK snapshot accessor and final mutual-exclusion safeguards. Ordinary source commits do not trigger this workflow.
+One-time Windows x64 build request: validate selected-window background Anti-AFK implementation and produce updated installer artifact. Ordinary source commits do not trigger this workflow.
