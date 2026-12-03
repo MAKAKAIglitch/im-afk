@@ -30,6 +30,8 @@ im-afk records real keyboard and mouse actions, preserves the time between them,
 - Save and load macro files locally as JSON.
 - Anti-AFK mode can randomly or sequentially press selected W/A/S/D keys with configurable randomized intervals and press durations.
 - Optional mouse movement with configurable interval and maximum relative distance.
+- Select a target window for Anti-AFK and optionally send keyboard/mouse-move window messages in the background without stealing focus.
+- Background compatibility depends on the target application: games using Raw Input or DirectInput may ignore ordinary window messages.
 - Anti-AFK profiles are stored separately from macro profiles; F9 stops both automation modes.
 - Macro playback and Anti-AFK cannot run simultaneously.
 - Keep the interface responsive while the native Rust engine works in the background.
