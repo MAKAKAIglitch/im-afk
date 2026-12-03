@@ -552,6 +552,9 @@ function collectAntiAfkConfig() {
     const value = Number($(id).value);
     return Number.isFinite(value) ? value : fallback;
   };
+  const selectedWindow = $("antiTargetWindow").value === ""
+    ? null
+    : availableWindows[Number($("antiTargetWindow").value)] || null;
   return {
     keys,
     random_order: $("antiRandomOrder").value === "random",
@@ -562,8 +565,8 @@ function collectAntiAfkConfig() {
     mouse_enabled: $("antiMouseEnabled").checked,
     mouse_interval_ms: Math.round(number("antiMouseInterval", 12) * 1000),
     mouse_distance_px: Math.round(number("antiMouseDistance", 18)),
-    target_executable_path: availableWindows[Number($("antiTargetWindow").value)]?.executable_path || null,
-    target_title: availableWindows[Number($("antiTargetWindow").value)]?.title || null,
+    target_executable_path: selectedWindow?.executable_path || null,
+    target_title: selectedWindow?.title || null,
     background_mode: $("antiBackgroundMode").checked
   };
 }
