@@ -290,3 +290,37 @@ input[type="range"] { width: 100%; accent-color: var(--purple); }
   .anti-settings-grid { grid-template-columns: 1fr; }
   .anti-afk-actions .setting-hint { width: 100%; margin-left: 0; }
 }
+
+/* Anti-AFK target window */
+.anti-target-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.anti-target-row select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 8px;
+  outline: none;
+  background: #1b1c2a;
+  color: #e8e7f0;
+  font-size: 11px;
+}
+.anti-target-row select:focus { border-color: rgba(139,92,246,.65); }
+.anti-background-toggle { grid-column: auto; margin: 4px 0 8px; }
+.anti-background-toggle strong { color: #dedbe9; font-size: 11px; font-weight: 650; }
+.anti-background-note {
+  max-width: 720px;
+  margin: 0;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.55;
+}
+@media (max-width: 520px) {
+  .anti-target-row { align-items: stretch; flex-direction: column; }
+  .anti-target-row .button { width: 100%; }
+}
