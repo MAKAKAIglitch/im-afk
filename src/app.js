@@ -71,6 +71,9 @@ const translations = {
     startAntiAfk: "Start Anti-AFK", stopAntiAfk: "Stop Anti-AFK", antiAfkProfiles: "Anti-AFK profiles",
     antiAfkProfilesHint: "Save these settings separately from macro profiles",
     antiAfkProfileName: "Anti-AFK profile name", antiAfkRunning: "Active", antiAfkStopped: "Stopped",
+    antiAfkTargetTitle: "Target window", backgroundMode: "Send input to this window in the background",
+    backgroundModeNote: "Uses Windows window messages. Some games using Raw Input or DirectInput may ignore them; focus will not be changed.",
+    refreshWindows: "Refresh", selectTargetWindow: "Select a window first",
     antiAfkSettingsSaved: "Anti-AFK settings saved.", antiAfkNoInputs: "Enable at least one key or mouse movement."
   },
   ru: {
@@ -138,6 +141,9 @@ const translations = {
     startAntiAfk: "Запустить анти-AFK", stopAntiAfk: "Остановить анти-AFK", antiAfkProfiles: "Профили анти-AFK",
     antiAfkProfilesHint: "Эти настройки сохраняются отдельно от профилей макросов",
     antiAfkProfileName: "Название профиля анти-AFK", antiAfkRunning: "Активен", antiAfkStopped: "Остановлен",
+    antiAfkTargetTitle: "Целевое окно", backgroundMode: "Отправлять ввод этому окну в фоне",
+    backgroundModeNote: "Используются оконные сообщения Windows. Некоторые игры с Raw Input или DirectInput могут их игнорировать; фокус окна не переключается.",
+    refreshWindows: "Обновить", selectTargetWindow: "Сначала выбери окно",
     antiAfkSettingsSaved: "Настройки анти-AFK сохранены.", antiAfkNoInputs: "Включи хотя бы одну клавишу или движение мыши."
   }
 };
@@ -422,6 +428,28 @@ async function refreshWindows() {
       option.textContent = window.title + " — " + window.process_name;
       select.append(option);
     });
+
+    const antiSelect = $("antiTargetWindow");
+    const previousAntiTarget = antiSelect.value;
+    antiSelect.replaceChildren();
+    const antiPlaceholder = document.createElement("option");
+    antiPlaceholder.value = "";
+    antiPlaceholder.textContent = t("noTargetWindow");
+    antiSelect.append(antiPlaceholder);
+    availableWindows.forEach((window, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = window.title + " — " + window.process_name;
+      antiSelect.append(option);
+    });
+    if (antiAfkSnapshot && antiAfkSnapshot.config) {
+      const config = antiAfkSnapshot.config;
+      const match = availableWindows.findIndex((window) =>
+        window.executable_path === config.target_executable_path &&
+        window.title === config.target_title
+      );
+      antiSelect.value = match >= 0 ? String(match) : (previousAntiTarget || "");
+    }
     if (latestSnapshot && latestSnapshot.settings) {
       syncTargetWindowSelection(latestSnapshot.settings);
     }
@@ -533,7 +561,10 @@ function collectAntiAfkConfig() {
     max_press_ms: Math.round(number("antiMaxPress", 450)),
     mouse_enabled: $("antiMouseEnabled").checked,
     mouse_interval_ms: Math.round(number("antiMouseInterval", 12) * 1000),
-    mouse_distance_px: Math.round(number("antiMouseDistance", 18))
+    mouse_distance_px: Math.round(number("antiMouseDistance", 18)),
+    target_executable_path: availableWindows[Number($("antiTargetWindow").value)]?.executable_path || null,
+    target_title: availableWindows[Number($("antiTargetWindow").value)]?.title || null,
+    background_mode: $("antiBackgroundMode").checked
   };
 }
 
@@ -548,6 +579,14 @@ function applyAntiAfkSnapshot(snapshot) {
   $("stopAntiAfkButton").disabled = !running;
   $("antiAfkMessage").textContent = running ? t("antiAfkRunning") : t("antiAfkStopped");
   $("saveAntiAfkProfileButton").disabled = running;
+  $("antiTargetWindow").disabled = running;
+  $("antiBackgroundMode").checked = !!config.background_mode;
+  $("antiBackgroundMode").disabled = running;
+  const targetIndex = availableWindows.findIndex((window) =>
+    window.executable_path === config.target_executable_path &&
+    window.title === config.target_title
+  );
+  $("antiTargetWindow").value = targetIndex >= 0 ? String(targetIndex) : "";
   if (latestSnapshot) render(latestSnapshot);
 
   ["W", "A", "S", "D"].forEach((key) => {
@@ -686,6 +725,12 @@ $("titlebar").addEventListener("dblclick", (event) => {
 
 $("macroTab").addEventListener("click", () => switchMode("macro"));
 $("antiAfkTab").addEventListener("click", () => switchMode("anti-afk"));
+$("refreshAntiTargetWindows").addEventListener("click", refreshWindows);
+$("antiTargetWindow").addEventListener("change", () => {
+  if ($("antiBackgroundMode").checked && !$("antiTargetWindow").value) {
+    notify(t("selectTargetWindow"));
+  }
+});
 $("startAntiAfkButton").addEventListener("click", startAntiAfk);
 $("stopAntiAfkButton").addEventListener("click", stopAntiAfk);
 $("antiMouseEnabled").addEventListener("change", () => {
