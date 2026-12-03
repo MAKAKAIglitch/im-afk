@@ -231,6 +231,22 @@
         <div class="anti-afk-description" data-i18n="antiAfkLocal">Actions are generated locally and sent to the currently focused application.</div>
 
         <div class="anti-afk-group">
+          <h3 data-i18n="antiAfkTargetTitle">Target window</h3>
+          <div class="anti-target-row">
+            <select id="antiTargetWindow" aria-label="Anti-AFK target window">
+              <option value="" data-i18n="noTargetWindow">No target window</option>
+            </select>
+            <button class="button button-secondary" id="refreshAntiTargetWindows" type="button" data-i18n="refreshWindows">Refresh</button>
+          </div>
+          <label class="setting-check anti-background-toggle">
+            <input id="antiBackgroundMode" type="checkbox">
+            <span class="checkmark"></span>
+            <strong data-i18n="backgroundMode">Send input to this window in the background</strong>
+          </label>
+          <p class="anti-background-note" data-i18n="backgroundModeNote">Background input uses Windows window messages. Some games that use Raw Input or DirectInput may ignore it; the app will not steal focus.</p>
+        </div>
+
+        <div class="anti-afk-group">
           <h3 data-i18n="movementKeys">Movement keys</h3>
           <div class="key-options">
             <label class="setting-check"><input id="antiKeyW" type="checkbox" checked><span class="checkmark"></span><span>W</span></label>
